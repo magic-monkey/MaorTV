@@ -22,6 +22,27 @@ import androidx.compose.ui.unit.sp
  */
 private const val DP_PER_MPX = 1f / 1.8f
 
+/**
+ * The density the 1920×1080 grid is drawn for, i.e. the density at which one design pixel covers
+ * one screen pixel on a 1080p set: 1.8 px per dp (320 dpi at the 90% default zoom).
+ *
+ * This is stage's own reference, NOT the density of the screen in front of you. Panels disagree
+ * about their dpi — a 1080p TCL reports 240 where a 1080p Sony reports 320 — and believing them
+ * made every row, icon and letter a sixth smaller on the TCL for the same picture. The scale comes
+ * from the screen's width instead (see [stageDensityFor]); the grid stays a grid.
+ */
+const val STAGE_REFERENCE_DENSITY = 1.8f
+
+/** The design's width in dp: 1920 design px at [STAGE_REFERENCE_DENSITY]. */
+const val STAGE_WIDTH_DP = 1920f / STAGE_REFERENCE_DENSITY
+
+/**
+ * The density to draw a screen [widthPx] pixels wide at, so the 1920-wide design covers it exactly
+ * however the panel describes itself: 1.8 on a 1080p set, 3.6 on a 4K one (design px = 2 screen px),
+ * and the same stage on every television rather than one that shrinks with the panel's dpi claim.
+ */
+fun stageDensityFor(widthPx: Int): Float = if (widthPx > 0) widthPx / STAGE_WIDTH_DP else STAGE_REFERENCE_DENSITY
+
 /** A design pixel as dp (see the file comment). */
 val Number.mpx: Dp get() = (toFloat() * DP_PER_MPX).dp
 

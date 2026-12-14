@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,6 +49,7 @@ import tv.own.owntv.ui.theme.LocalBlurredBackdrop
 import tv.own.owntv.ui.theme.LocalGlass
 import tv.own.owntv.ui.theme.LocalUiFontScaleFactor
 import tv.own.owntv.ui.theme.OwnTVTheme
+import tv.own.owntv.ui.theme.stageDensityFor
 import tv.own.owntv.core.theme.UiFontScale
 import tv.own.owntv.core.theme.UiZoom
 
@@ -422,7 +424,14 @@ open class MainActivity : ComponentActivity() {
                 }
                 CompositionLocalProvider(
                     LocalDensity provides Density(
-                        base.density * UiZoom.factor(uiZoomPercent),
+                        // From the screen, not from the panel's dpi claim: Stage is a 1920-wide grid,
+                        // and a 1080p set that says 240 dpi would otherwise draw it a sixth smaller
+                        // than the same set saying 320. The zoom is applied against its own default,
+                        // so 90% is the design at 1:1 exactly as before on the reference television.
+                        stageDensityFor(
+                            displayWidthPx().takeIf { it > 0 }
+                                ?: (LocalConfiguration.current.screenWidthDp * base.density).toInt(),
+                        ) * (uiZoomPercent / UiZoom.DEFAULT.toFloat()),
                         base.fontScale * UiFontScale.factor(fontCustomization.sizePercent),
                     ),
                     LocalUiFontScaleFactor provides UiFontScale.factor(fontCustomization.sizePercent),
@@ -538,4 +547,28 @@ open class MainActivity : ComponentActivity() {
 @androidx.compose.runtime.Composable
 private fun BackgroundLayer(background: tv.own.owntv.core.theme.BackgroundConfig, blurred: BlurredBackdrop?) {
     tv.own.owntv.ui.components.BackgroundPicture(background, blurred, Modifier.fillMaxSize())
+}
+
+/**
+ * The display's own width in pixels — not the width of this window.
+ *
+ * Picture-in-picture shrinks the window's configuration to a thumbnail; a scale read from that
+ * would shrink the whole stage with it, so the display is asked instead. 0 when it cannot be read
+ * (a preview, or a window manager that refuses), and the caller falls back to the configuration.
+ */
+@androidx.compose.runtime.Composable
+private fun displayWidthPx(): Int {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return androidx.compose.runtime.remember(context) {
+        runCatching {
+            val wm = context.getSystemService(android.view.WindowManager::class.java)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                wm.maximumWindowMetrics.bounds.width()
+            } else {
+                @Suppress("DEPRECATION")
+                val metrics = android.util.DisplayMetrics().also { wm.defaultDisplay.getRealMetrics(it) }
+                metrics.widthPixels
+            }
+        }.getOrDefault(0)
+    }
 }
