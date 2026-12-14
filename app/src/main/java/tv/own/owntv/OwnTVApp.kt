@@ -108,6 +108,9 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         tv.own.owntv.core.CoreBuildInfo.versionName = BuildConfig.VERSION_NAME
         tv.own.owntv.core.CoreBuildInfo.versionCode = BuildConfig.VERSION_CODE
         tv.own.owntv.core.CoreBuildInfo.edgeKey = BuildConfig.TMDB_EDGE_KEY
+        // This fork's own TMDB credential: only used when the build has no edge key, because the
+        // default Worker refuses such a build and the open legacy address answers 403 (no posters).
+        tv.own.owntv.core.CoreBuildInfo.tmdbKey = BuildConfig.TMDB_FALLBACK_KEY
         tv.own.owntv.core.CoreBuildInfo.devTools = BuildConfig.DEV_TOOLS
         tv.own.owntv.core.CoreBuildInfo.debug = BuildConfig.DEBUG
         tv.own.owntv.core.CoreBuildInfo.diagnosticBuild = BuildConfig.DIAGNOSTIC_BUILD

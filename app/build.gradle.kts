@@ -90,6 +90,19 @@ android {
             ?: ""
         buildConfigField("String", "TMDB_EDGE_KEY", "\"${edgeKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
 
+        // This fork's own TMDB credential: core falls back to it only when the build has no edge key
+        // (the default Worker refuses such a build, and the open legacy address answers 403).
+        //
+        // NOT in the repository — a published APK that carried one would hand it to every user, and the
+        // published builds are meant to be a plain app. Supply it as OWNTV_TMDB_KEY, as the Gradle
+        // property `owntv.tmdbKey`, or from the out-of-repo properties file; blank builds still work,
+        // they just show no posters until a key is filled in Settings → Metadata.
+        val tmdbKey = System.getenv("OWNTV_TMDB_KEY")
+            ?: providers.gradleProperty("owntv.tmdbKey").orNull
+            ?: localSigningProps.getProperty("owntv.tmdbKey")
+            ?: ""
+        buildConfigField("String", "TMDB_FALLBACK_KEY", "\"${tmdbKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
