@@ -302,8 +302,6 @@ private fun CinemaPosterArt(card: CinemaCard, art: CinemaArt?) {
 @Composable
 private fun sourceLabel(source: String): String? = when (source) {
     "tmdb" -> stringResource(R.string.cinema_source_tmdb)
-    "douban" -> stringResource(R.string.cinema_source_douban)
-    "tvmaze" -> stringResource(R.string.cinema_source_tvmaze)
     "sidecar" -> stringResource(R.string.cinema_source_sidecar)
     else -> null
 }

@@ -53,10 +53,8 @@
 1	technical	app/src/main/java/tv/own/owntv/features/autostart/WakeListenerService.kt	owntv_auto_start
 1	log	app/src/main/java/tv/own/owntv/features/categorylock/CategoryLockViewModel.kt	CategoryLock
 1	log	app/src/main/java/tv/own/owntv/features/categorylock/CategoryLockViewModel.kt	home rows refresh after a lock change failed profile=$pid
-1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaScreen.kt	douban
 1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaScreen.kt	sidecar
 1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaScreen.kt	tmdb
-1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaScreen.kt	tvmaze
 1	empty	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsScreen.kt	\0
 1	assertion	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsViewModel.kt	EPISODE not applicable
 2	assertion	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsViewModel.kt	EPISODE not applicable to category items
