@@ -269,8 +269,10 @@ private fun CinemaHeader(
     onRefresh: () -> Unit,
     onAddServer: () -> Unit,
 ) {
-    // Everything in the header hugs the left edge: the shell draws its status cluster (last channel,
-    // playlist, clock) on top of the top-right corner, so anything pushed right ends up underneath it.
+    // The header is two lines, not one. The shell draws its status cluster (last channel, playlist,
+    // clock) over the top-right corner, so a single row of title + segmented + three buttons ran
+    // underneath it as soon as Stage was drawn at its true size. Title and filters first, actions
+    // under them: nothing here reaches the corner whatever the language or the screen.
     Column(Modifier.fillMaxWidth().padding(bottom = 26.mpx)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.mpx)) {
             Text(
@@ -290,13 +292,21 @@ private fun CinemaHeader(
                 onSort, icon = OwnTVIcon.SORT, height = 56.mpx, textSize = 20,
                 modifier = Modifier.focusRequester(sortFocus),
             )
+        }
+        // The scan's own progress, on the actions line: on the title line it ran under the shell's
+        // status cluster, which is exactly the corner this header is laid out to stay out of.
+        val status = when {
+            state.scanning -> stringResource(R.string.cinema_scanning)
+            state.pending > 0 -> stringResource(R.string.cinema_scraping, state.pending)
+            else -> null
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(18.mpx),
+            modifier = Modifier.padding(top = 12.mpx),
+        ) {
             StageButton(stringResource(R.string.cinema_refresh), onRefresh, icon = OwnTVIcon.REFRESH, height = 56.mpx, textSize = 20)
             StageButton(stringResource(R.string.cinema_add_server), onAddServer, icon = OwnTVIcon.ADD, height = 56.mpx, textSize = 20)
-            val status = when {
-                state.scanning -> stringResource(R.string.cinema_scanning)
-                state.pending > 0 -> stringResource(R.string.cinema_scraping, state.pending)
-                else -> null
-            }
             if (status != null) {
                 Text(status, style = stageText(17, 500), color = StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
