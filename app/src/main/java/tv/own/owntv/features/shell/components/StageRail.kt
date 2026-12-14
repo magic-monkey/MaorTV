@@ -159,11 +159,6 @@ fun StageRail(
     /** A screen's own way in, when it has one (Home returns to the exact control left from). */
     enterContent: (() -> Boolean)? = null,
     onFocused: () -> Unit,
-    /**
-     * The cursor has left the rail for the page — by ▶, by OK on a row, or by Back. The shell uses it
-     * to make the page focusable again; while the cursor browses the rail the page must not take it.
-     */
-    onLeftRail: () -> Unit = {},
     nowPlaying: NowPlayingRail?,
     onNowPlaying: () -> Unit,
 ) {
@@ -252,10 +247,8 @@ fun StageRail(
                     // Every entry from the content lands on the selected section, not on whatever item
                     // happens to line up; moves inside the rail do not re-trigger this.
                     val entered = it.hasFocus && !hasFocus
-                    val left = !it.hasFocus && hasFocus
                     hasFocus = it.hasFocus
                     if (it.hasFocus) onFocused()
-                    if (left) onLeftRail()
                     if (entered) scope.launch { runCatching { selectedItemFocusRequester.requestFocus() } }
                 }
                 .focusProperties {
@@ -263,12 +256,9 @@ fun StageRail(
                         val out = if (rtl) FocusDirection.Left else FocusDirection.Right
                         if (requestedFocusDirection == out) {
                             // Focus cannot be moved from inside a focus change: stop this one, and let
-                            // the screen place focus itself on the next frame. The page is handed back
-                            // first — it is unfocusable while the cursor browses the rail, and a page
-                            // that cannot take focus would leave the cursor stuck in the rail.
+                            // the screen place focus itself on the next frame.
                             cancelFocusChange()
                             scope.launch {
-                                onLeftRail()
                                 withFrameNanos { }
                                 if (!enterContentNow()) {
                                     // One more frame: a screen whose own way in is still composing.
@@ -286,7 +276,6 @@ fun StageRail(
                     val out = if (rtl) Key.DirectionLeft else Key.DirectionRight
                     if (e.key != out) return@onKeyEvent false
                     if (e.type == KeyEventType.KeyDown) scope.launch {
-                        onLeftRail()
                         withFrameNanos { }
                         if (!enterContentNow()) {
                             withFrameNanos { }

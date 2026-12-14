@@ -33,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
@@ -170,10 +169,6 @@ fun OwnTVShell(
     // The rail opens the section its cursor is on, without an OK: the shell follows the row that
     // holds focus once it settles, so holding ▲ / ▼ through three entries loads one page, not three.
     var railCursorSection by remember { mutableStateOf<MainSection?>(null) }
-    // True while the cursor browses the rail. The page under it changes as it moves, and almost every
-    // screen focuses its first row as it composes — which pulled the cursor out of the rail after one
-    // step. So the page stays unfocusable until ▶ (or OK on a row) hands it over.
-    var railCursorBrowsing by remember { mutableStateOf(false) }
     var showExit by remember { mutableStateOf(false) }
     var showAvatarPicker by remember { mutableStateOf(false) }
     var showAvatarChooser by remember { mutableStateOf(false) }
@@ -617,7 +612,6 @@ fun OwnTVShell(
         ) return@LaunchedEffect
         val ch = liveVm.lastWatchedLiveChannel()?.takeIf { liveVm.isVisibleToActiveProfile(it) }
             ?: return@LaunchedEffect
-        railCursorBrowsing = false
         zapSource = MainSection.LIVE_TV
         liveVm.watchFullscreen(ch, emptyList())
         playerMode = PlayerMode.FULLSCREEN
@@ -1269,6 +1263,12 @@ fun OwnTVShell(
               if (target == selectedSection) return@LaunchedEffect
               kotlinx.coroutines.delay(RAIL_CURSOR_SETTLE_MS)
               selectFromNav(target)
+              // The page under the cursor focuses its first row as it composes, which would pull the
+              // cursor out of the rail after one step. The rail is asked for it back once more after
+              // the page has drawn. Not a focus gate on the page: a gate that outlives the visit
+              // leaves nothing focusable at all when the rail is not actually holding focus either.
+              androidx.compose.runtime.withFrameNanos { }
+              focusRail()
           }
           // Audio Mode: the now-playing bar — in the top bar left of the weather chip, or in the Stage
           // cluster in the Continue pill's place. Present only while PlayerMode.AUDIO.
@@ -1358,11 +1358,6 @@ fun OwnTVShell(
                                 }
                                 .focusRequester(contentAreaFocus)
                                 .focusRestorer()
-                                // Browsing the rail changes the page under the cursor; the page must
-                                // not answer by taking the cursor itself (most screens focus their
-                                // first row as they compose). ▶ hands it back — see StageRail's
-                                // onLeftRail, which clears this before entering.
-                                .focusProperties { canFocus = !railCursorBrowsing || restoreFocus }
                                 .focusGroup(),
                         ),
                 ) {
@@ -1741,8 +1736,7 @@ fun OwnTVShell(
                     MainSection.SPORTS -> sportsEntry
                     else -> null
                 },
-                onFocused = { focusedLayer = ShellLayer.SIDEBAR; railCursorBrowsing = true },
-                onLeftRail = { railCursorBrowsing = false },
+                onFocused = { focusedLayer = ShellLayer.SIDEBAR },
                 nowPlaying = nowPlayingRail,
                 onNowPlaying = enterNowPlaying,
             )
