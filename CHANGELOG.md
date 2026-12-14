@@ -7,6 +7,11 @@
 > Issue numbers that are part of a title are fine; explanatory parentheticals are not. The detail —
 > what, why, files and verification — belongs in the commit message, never here.
 
+## v1.2.2 — 2026-12-15
+
+### 🔧 Fixes
+- **装过 v1.2.1 的电视机收不到更新提示**：版本号顺延为 1.2.2，应用内更新恢复可用
+
 ## v1.2.1 — 2026-12-14
 
 ### ✨ New features
