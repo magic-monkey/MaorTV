@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
@@ -123,16 +124,22 @@ internal fun CircleButton(icon: OwnTVIcon, size: Int, modifier: Modifier = Modif
 
 /** The transport buttons live in one frosted capsule instead of floating loose over the video. */
 @Composable
-internal fun TransportCapsule(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+internal fun TransportCapsule(
+    modifier: Modifier = Modifier,
+    spacing: Dp = 10.dp,
+    paddingHorizontal: Dp = 10.dp,
+    paddingVertical: Dp = 8.dp,
+    content: @Composable RowScope.() -> Unit,
+) {
     Row(
         modifier
             .clip(RoundedCornerShape(44.dp))
             .background(hudShade(0.55f))
             .border(1.dp, hudInk.copy(alpha = 0.10f), RoundedCornerShape(44.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .padding(horizontal = paddingHorizontal, vertical = paddingVertical)
             .focusGroup(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(spacing),
         content = content,
     )
 }

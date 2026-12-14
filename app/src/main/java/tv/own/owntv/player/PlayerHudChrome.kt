@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -58,9 +59,9 @@ import tv.own.owntv.ui.theme.OwnTVTheme
 import tv.own.owntv.ui.theme.animationsOn
 
 /**
- * The HUD's chrome: the top strip, the channel/direct-tune OSD cards, the centre transport and the
- * bottom bar. Split out of [PlayerHud] — behaviour unchanged; these are `internal` rather than
- * file-private only because [PlayerHud] now lives in a sibling file.
+ * The HUD's chrome: the top strip, the channel/direct-tune OSD cards, and the dock — the timeline
+ * with the transport in the middle of its tool row. Split out of [PlayerHud] — behaviour unchanged;
+ * these are `internal` rather than file-private only because [PlayerHud] now lives in a sibling file.
  */
 
 // ---------------- Top bar ----------------
@@ -323,44 +324,43 @@ internal fun ChannelNumberCard(digits: String, modifier: Modifier = Modifier, er
     }
 }
 
-// ---------------- Center transport ----------------
+// ---------------- Transport ----------------
 
+/**
+ * Previous · rewind · play/pause · forward · next — the one group of buttons every mode shares.
+ *
+ * It sits in the middle of the dock's tool row, between the two clusters, and not in the middle of
+ * the picture: over a film the floating capsule covered what people were watching, and it stood
+ * exactly where a subtitle line does. Docked, it reads as part of the same instrument as the
+ * timeline above it, and the slack between the clusters was empty space on every screen anyway.
+ *
+ * Compact sizes: the dock's gap is not unlimited (the tool clusters hug their own screen edges), so
+ * the side buttons are 44 dp — the same as a tool — while play keeps 56 dp as the primary target.
+ */
 @Composable
-internal fun CenterControls(
+internal fun TransportRow(
     player: PlaybackEngine, nav: NavState, isPlaying: Boolean, isLive: Boolean,
     onRewindLive: (() -> Unit)?, onForwardLive: (() -> Unit)?, timeshiftOffset: () -> Int?,
     playFocus: FocusRequester, modifier: Modifier = Modifier,
 ) {
     val seekStep by player.seekStepMs.collectAsStateWithLifecycle() // Settings -> Seek step
     val rewindMode = onRewindLive != null // this is a catch-up-capable Live channel
-    // Read here, not in the HUD root: it ticks every second while rewound.
-    val timeshiftOffsetSec = timeshiftOffset()
-    val timeshifting = timeshiftOffsetSec != null
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        if (timeshifting) {
-            // Counts down as the archive catches up to the live edge; grows if you pause.
-            Text(
-                if (timeshiftOffsetSec <= 1) stringResource(R.string.player_at_live_edge) else stringResource(R.string.player_behind_live, mmss(timeshiftOffsetSec)),
-                style = tv.own.owntv.ui.theme.stageText(25, 600),
-                color = hudAccent,
-            )
-            Spacer(Modifier.height(12.dp))
+    // Forward only exists while there is a live edge to head back to, as it always did.
+    val timeshifting = timeshiftOffset() != null
+    TransportCapsule(modifier = modifier, spacing = 8.dp, paddingHorizontal = 8.dp, paddingVertical = 6.dp) {
+        if (nav.hasPrev) CircleButton(OwnTVIcon.SKIP_PREVIOUS, size = 44) { player.previous() }
+        when {
+            rewindMode -> CircleButton(OwnTVIcon.REWIND, size = 44) { onRewindLive() } // step back into the archive
+            !isLive -> CircleButton(OwnTVIcon.REWIND, size = 44) { player.seekBy(-seekStep) }
         }
-        TransportCapsule {
-            if (nav.hasPrev) CircleButton(OwnTVIcon.SKIP_PREVIOUS, size = 44) { player.previous() }
-            when {
-                rewindMode -> CircleButton(OwnTVIcon.REWIND, size = 44) { onRewindLive() } // step back into the archive
-                !isLive -> CircleButton(OwnTVIcon.REWIND, size = 44) { player.seekBy(-seekStep) }
-            }
-            CircleButton(if (isPlaying) OwnTVIcon.PAUSE else OwnTVIcon.PLAY, size = 64, primary = true, modifier = Modifier.focusRequester(playFocus)) { player.togglePlayPause() }
-            when {
-                rewindMode && timeshifting -> CircleButton(OwnTVIcon.FORWARD, size = 44) { onForwardLive?.invoke() } // toward live
-                !isLive && !rewindMode -> CircleButton(OwnTVIcon.FORWARD, size = 44) { player.seekBy(seekStep) }
-            }
-            // "Go to live" is no longer a transport button: it is the Go Live pill at the head of the
-            // dock's left cluster, beside the timeline it acts on.
-            if (nav.hasNext) CircleButton(OwnTVIcon.SKIP_NEXT, size = 44) { player.next() }
+        CircleButton(if (isPlaying) OwnTVIcon.PAUSE else OwnTVIcon.PLAY, size = 56, primary = true, modifier = Modifier.focusRequester(playFocus)) { player.togglePlayPause() }
+        when {
+            rewindMode && timeshifting -> CircleButton(OwnTVIcon.FORWARD, size = 44) { onForwardLive?.invoke() } // toward live
+            !isLive && !rewindMode -> CircleButton(OwnTVIcon.FORWARD, size = 44) { player.seekBy(seekStep) }
         }
+        // "Go to live" is the Go Live pill at the head of the dock's left cluster, beside the
+        // timeline it acts on, and the offset it would report is the live badge's own line.
+        if (nav.hasNext) CircleButton(OwnTVIcon.SKIP_NEXT, size = 44) { player.next() }
     }
 }
 
@@ -389,6 +389,8 @@ internal fun BottomBar(
     seekFocus: FocusRequester? = null,
     /** The skip button, while it shows: Up from a film's timeline goes to it. */
     seekUpFocus: FocusRequester? = null,
+    /** The transport, drawn between the two tool clusters (see [TransportRow]). */
+    transport: (@Composable () -> Unit)? = null,
     onBack: () -> Unit,
 ) {
     // Changes only while rewound into the archive. The film position is read lower still, by
@@ -496,7 +498,15 @@ internal fun BottomBar(
                     }
                 }
             }
-            Spacer(Modifier.weight(1f))
+            // The transport, centred in the slack between the two clusters. Weighted rather than
+            // fixed: each cluster keeps its own width and its labels still grow inward, while the
+            // transport stays on the midpoint of whatever space is actually left. Unbounded, so a
+            // crowded bar (every optional tool at once) overlaps its neighbours by a few dp instead
+            // of squeezing a button out of existence.
+            Box(
+                Modifier.weight(1f).wrapContentWidth(Alignment.CenterHorizontally, unbounded = true),
+                contentAlignment = Alignment.Center,
+            ) { transport?.invoke() }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 // The ORDER is core's, exactly as in the media cluster above. Each control
                 // keeps its own composable and condition; only the sequence is shared.
