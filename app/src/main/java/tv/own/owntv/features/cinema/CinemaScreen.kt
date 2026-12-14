@@ -38,14 +38,23 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import java.io.File
+import kotlinx.coroutines.flow.flowOf
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 import tv.own.owntv.R
 import tv.own.owntv.core.cinema.CinemaArt
 import tv.own.owntv.core.cinema.CinemaCard
 import tv.own.owntv.core.cinema.CinemaFile
 import tv.own.owntv.core.cinema.CinemaKind
 import tv.own.owntv.core.cinema.CinemaState
+import tv.own.owntv.core.files.LocalFile
+import tv.own.owntv.core.files.LocalFileKind
+import tv.own.owntv.core.files.LocalFileProgress
+import tv.own.owntv.core.files.LocalFileProgressStore
+import tv.own.owntv.core.settings.SettingsRepository
 import tv.own.owntv.ui.components.OwnTVIcon
+import tv.own.owntv.ui.components.ResumeDialog
+import tv.own.owntv.ui.components.formatTimestamp
 import tv.own.owntv.ui.stage.StageButton
 import tv.own.owntv.ui.stage.StagePopup
 import tv.own.owntv.ui.stage.StagePopupOption
@@ -69,22 +78,36 @@ import tv.own.owntv.ui.theme.stageText
  * The wall is ordered by when a title landed on the server, newest first — that is what a library
  * grows into, so what was just added is the first thing seen. The header's sort button switches to
  * name order, for the times a library is being browsed rather than watched.
+ *
+ * A film is picked up where it was left: its position is saved while it plays (player-core's local
+ * progress, keyed by the server's own address for the file), the poster carries the same bar the
+ * other walls draw, and opening it again asks whether to carry on or start over — the setting in
+ * Video player → When a film has a saved position decides which of the three it does.
  */
 @Composable
 fun CinemaScreen(
     contentStart: Dp,
     onChildFocused: () -> Unit,
     onEntryHook: ((() -> Boolean)?) -> Unit,
-    onPlay: (CinemaCard, CinemaFile) -> Unit,
+    /** [startPositionMs] is where the film carries on from — 0 for the beginning. */
+    onPlay: (CinemaCard, CinemaFile, Long) -> Unit,
     onAddServer: () -> Unit,
     modifier: Modifier = Modifier,
     /** Arrived here by Back from the player: take focus into the wall (a rail visit does not). */
     restoreFocus: Boolean = false,
     onRestored: () -> Unit = {},
+    settings: SettingsRepository = koinInject(),
     vm: CinemaViewModel = koinViewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val servers by vm.servers.collectAsStateWithLifecycle()
+    val progressStore = koinInject<LocalFileProgressStore>()
+    val downloadServer = koinInject<tv.own.owntv.core.download.DownloadServer>()
+    // The resume positions of this profile, by the address each film plays from.
+    val profileId by settings.activeProfileId.collectAsStateWithLifecycle(null)
+    val resumeMode by settings.resumeMode.collectAsStateWithLifecycle(SettingsRepository.ResumeMode.ASK)
+    val progressFlow = remember(profileId) { profileId?.let(progressStore::observe) ?: flowOf(emptyMap()) }
+    val progress by progressFlow.collectAsStateWithLifecycle(emptyMap())
     var episodesOf by remember { mutableStateOf<CinemaCard?>(null) }
     // Films and shows are two libraries of their own: the wall shows one of them at a time.
     var series by remember { mutableStateOf(false) }
@@ -94,6 +117,9 @@ fun CinemaScreen(
     // of the same gesture, so they never hold the same card at once.
     var menuOf by remember { mutableStateOf<CinemaCard?>(null) }
     var renameOf by remember { mutableStateOf<CinemaCard?>(null) }
+    // The film a press asked to carry on with, held until the prompt is answered. Nothing is playing
+    // while it is set, so it can never be a second start behind the first.
+    var resumeOf by remember { mutableStateOf<Triple<CinemaCard, CinemaFile, Long>?>(null) }
     // One requester per card: closing a menu puts the cursor back on the poster it came from, and a
     // single requester can only ever point at the first.
     val cardFocus = remember { HashMap<String, FocusRequester>() }
@@ -143,6 +169,34 @@ fun CinemaScreen(
     fun focusCard(id: String) {
         val target = if (id == cards.firstOrNull()?.id) firstCard else cardFocus[id]
         runCatching { target?.requestFocus() }
+    }
+
+    // The address the player will open — the same string player-core keys a saved position by, so it
+    // has to be built exactly as Files builds it, from the server's root and the folder inside it.
+    fun locationOf(card: CinemaCard, file: CinemaFile): String? =
+        servers.firstOrNull { it.id == card.serverId }
+            ?.let { server -> runCatching { downloadServer.fileUrl(server, file.folder, file.name) }.getOrNull() }
+
+    fun savedRow(card: CinemaCard, file: CinemaFile): LocalFileProgress? =
+        locationOf(card, file)?.let { progressStore.progressFor(progress, it, file.sizeBytes) }
+
+    // A poster that was opened before carries the bar the other walls draw. A show has one bar per
+    // episode, not one for the card, so only a film's own file can say how far it got.
+    fun watchedFraction(card: CinemaCard): Float? = if (card.kind != CinemaKind.MOVIE) null else {
+        savedRow(card, card.primary)
+            ?.takeIf { it.durationMs > 0 }
+            ?.let { (it.positionMs.toFloat() / it.durationMs).coerceIn(0f, 1f) }
+    }
+
+    // Picking a film: carry on, ask, or start from the top — the same three answers as the film wall.
+    // A position under ten seconds is left unstored by the player anyway, so it never asks.
+    fun play(card: CinemaCard, file: CinemaFile) {
+        val position = savedRow(card, file)?.positionMs?.takeIf { it >= 10_000 } ?: 0L
+        when {
+            position <= 0L || resumeMode == SettingsRepository.ResumeMode.NEVER -> onPlay(card, file, 0)
+            resumeMode == SettingsRepository.ResumeMode.AUTO -> onPlay(card, file, position)
+            else -> resumeOf = Triple(card, file, position)
+        }
     }
 
     Column(
@@ -196,8 +250,9 @@ fun CinemaScreen(
                 CinemaPosterCard(
                     card = card,
                     art = state.art[card.id],
-                    onOpen = { if (card.kind == CinemaKind.MOVIE) onPlay(card, card.primary) else episodesOf = card },
+                    onOpen = { if (card.kind == CinemaKind.MOVIE) play(card, card.primary) else episodesOf = card },
                     onActions = { menuOf = card },
+                    progress = watchedFraction(card),
                     modifier = Modifier.focusRequester(if (card.id == cards.firstOrNull()?.id) firstCard else requester),
                 )
             }
@@ -240,7 +295,7 @@ fun CinemaScreen(
             art = state.art[card.id],
             onPlay = {
                 menuOf = null
-                if (card.kind == CinemaKind.MOVIE) onPlay(card, card.primary) else episodesOf = card
+                if (card.kind == CinemaKind.MOVIE) play(card, card.primary) else episodesOf = card
             },
             onRename = { menuOf = null; renameOf = card },
             onRefreshMetadata = { menuOf = null; vm.rescrape(card.id); focusCard(card.id) },
@@ -270,15 +325,28 @@ fun CinemaScreen(
             eyebrow = stringResource(R.string.cinema_episodes),
         ) {
             card.files.forEachIndexed { index, file ->
+                // How far an episode got, right where it is picked — the list has the room, and a
+                // show's own card cannot carry a bar per episode.
+                val position = savedRow(card, file)?.positionMs?.takeIf { it >= 10_000 }
                 StagePopupOption(
                     title = file.name.substringBeforeLast('.'),
-                    subtitle = file.sizeBytes?.let { android.text.format.Formatter.formatShortFileSize(context, it) },
-                    onClick = { episodesOf = null; onPlay(card, file) },
+                    subtitle = position?.let { stringResource(R.string.cinema_episode_resume, formatTimestamp(it)) }
+                        ?: file.sizeBytes?.let { android.text.format.Formatter.formatShortFileSize(context, it) },
+                    onClick = { episodesOf = null; play(card, file) },
                     modifier = if (index == 0) Modifier.focusRequester(firstEpisode) else Modifier,
                     leading = { tv.own.owntv.ui.stage.StagePopupIcon(OwnTVIcon.PLAY) },
                 )
             }
         }
+    }
+
+    resumeOf?.let { (card, file, position) ->
+        ResumeDialog(
+            positionMs = position,
+            onResume = { resumeOf = null; onPlay(card, file, position) },
+            onStartOver = { resumeOf = null; onPlay(card, file, 0) },
+            onDismiss = { resumeOf = null; focusCard(card.id) },
+        )
     }
 }
 
@@ -391,6 +459,8 @@ private fun CinemaPosterCard(
     art: CinemaArt?,
     onOpen: () -> Unit,
     onActions: () -> Unit,
+    /** How far the film got, for the bar along its artwork — null when nothing is saved. */
+    progress: Float? = null,
     modifier: Modifier = Modifier,
 ) {
     // The name the user typed wins over the source's, which wins over the file's own.
@@ -410,6 +480,7 @@ private fun CinemaPosterCard(
         rating = art?.rating,
         line = line?.takeIf { it.isNotBlank() },
         onLongClick = onActions,
+        progress = progress,
     ) {
         CinemaPosterArt(card, art)
     }

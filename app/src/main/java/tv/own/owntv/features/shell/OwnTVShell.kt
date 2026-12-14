@@ -1636,7 +1636,7 @@ fun OwnTVShell(
                             onEntryHook = { cinemaEntry = it },
                             restoreFocus = restoreFocus,
                             onRestored = { restoreFocus = false },
-                            onPlay = { card, file ->
+                            onPlay = { card, file, position ->
                                 scope.launch {
                                     val profile = cinemaServers.byId(card.serverId) ?: return@launch
                                     // The folder's own listing, so same-name subtitles beside the film come with it.
@@ -1646,7 +1646,9 @@ fun OwnTVShell(
                                     val headers = remoteFiles.webdavHeaders(profile)
                                     openFullscreen(MainSection.CINEMA)
                                     liveVm.stopPreview()
-                                    player.playLocalFiles(context, listing, entries, target, 0, null, headers) { subtitle ->
+                                    // The profile is what the player keys a saved position by: with null it
+                                    // remembers nothing, which is why a film restarted from the top every time.
+                                    player.playLocalFiles(context, listing, entries, target, position, activeProfileId, headers) { subtitle ->
                                         remoteFiles.webdavSidecar(profile, subtitle, java.io.File(context.cacheDir, "webdav_subtitles"))
                                     }
                                 }
