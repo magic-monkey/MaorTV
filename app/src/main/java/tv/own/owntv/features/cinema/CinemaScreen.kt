@@ -49,6 +49,7 @@ import tv.own.owntv.ui.components.OwnTVIcon
 import tv.own.owntv.ui.stage.StageButton
 import tv.own.owntv.ui.stage.StagePopup
 import tv.own.owntv.ui.stage.StagePopupOption
+import tv.own.owntv.ui.stage.StagePopupIcon
 import tv.own.owntv.ui.stage.StagePoster
 import tv.own.owntv.ui.stage.StageSegmented
 import tv.own.owntv.ui.theme.StageColors
@@ -61,8 +62,9 @@ import tv.own.owntv.ui.theme.stageText
  *
  * Films and shows are two libraries side by side: the header's switch picks which one the wall
  * shows, each with its own count. One card per film, one per show. A film plays on OK; a show opens
- * its episodes. A long press asks the sources for that card's poster again, which is the only way
- * to fix a wrong match without waiting for the cache to expire.
+ * its episodes. A long press opens that card's menu — play, rename it, ask the sources for its
+ * metadata and poster again — which is the only way to fix a wrong match or a name taken from a
+ * file with release tags in it, without waiting for the cache to expire.
  *
  * The wall is ordered by when a title landed on the server, newest first — that is what a library
  * grows into, so what was just added is the first thing seen. The header's sort button switches to
@@ -88,6 +90,13 @@ fun CinemaScreen(
     var series by remember { mutableStateOf(false) }
     var sort by remember { mutableStateOf(CinemaSort.ADDED) }
     var sortOpen by remember { mutableStateOf(false) }
+    // The card whose long-press menu is open, and the card being named by hand. They are two steps
+    // of the same gesture, so they never hold the same card at once.
+    var menuOf by remember { mutableStateOf<CinemaCard?>(null) }
+    var renameOf by remember { mutableStateOf<CinemaCard?>(null) }
+    // One requester per card: closing a menu puts the cursor back on the poster it came from, and a
+    // single requester can only ever point at the first.
+    val cardFocus = remember { HashMap<String, FocusRequester>() }
     val collator = remember { java.text.Collator.getInstance().apply { strength = java.text.Collator.PRIMARY } }
     val movies = remember(state.cards) { state.cards.filter { it.kind == CinemaKind.MOVIE } }
     val shows = remember(state.cards) { state.cards.filter { it.kind == CinemaKind.SERIES } }
@@ -128,6 +137,12 @@ fun CinemaScreen(
         withFrameNanos { }
         runCatching { if (empty) addServer.requestFocus() else firstCard.requestFocus() }
         onRestored()
+    }
+
+    // A menu is one level down from the wall; closing it must not throw the cursor to the top of it.
+    fun focusCard(id: String) {
+        val target = if (id == cards.firstOrNull()?.id) firstCard else cardFocus[id]
+        runCatching { target?.requestFocus() }
     }
 
     Column(
@@ -176,12 +191,14 @@ fun CinemaScreen(
                 }
             }
             items(cards, key = { it.id }) { card ->
+                val requester = remember(card.id) { FocusRequester() }
+                androidx.compose.runtime.SideEffect { cardFocus[card.id] = requester }
                 CinemaPosterCard(
                     card = card,
                     art = state.art[card.id],
                     onOpen = { if (card.kind == CinemaKind.MOVIE) onPlay(card, card.primary) else episodesOf = card },
-                    onRescrape = { vm.rescrape(card.id) },
-                    modifier = if (card.id == cards.firstOrNull()?.id) Modifier.focusRequester(firstCard) else Modifier,
+                    onActions = { menuOf = card },
+                    modifier = Modifier.focusRequester(if (card.id == cards.firstOrNull()?.id) firstCard else requester),
                 )
             }
         }
@@ -215,6 +232,34 @@ fun CinemaScreen(
                 )
             }
         }
+    }
+
+    menuOf?.let { card ->
+        CinemaCardMenu(
+            card = card,
+            art = state.art[card.id],
+            onPlay = {
+                menuOf = null
+                if (card.kind == CinemaKind.MOVIE) onPlay(card, card.primary) else episodesOf = card
+            },
+            onRename = { menuOf = null; renameOf = card },
+            onRefreshMetadata = { menuOf = null; vm.rescrape(card.id); focusCard(card.id) },
+            onRestoreName = { menuOf = null; vm.rename(card.id, null); focusCard(card.id) },
+            onDismiss = { menuOf = null; focusCard(card.id) },
+        )
+    }
+
+    renameOf?.let { card ->
+        val art = state.art[card.id]
+        tv.own.owntv.ui.components.TextInputDialog(
+            title = stringResource(R.string.cinema_menu_rename),
+            initial = art?.displayTitle ?: card.title,
+            label = stringResource(R.string.cinema_rename_label),
+            hint = stringResource(R.string.cinema_rename_hint),
+            confirmLabel = stringResource(R.string.common_save),
+            onConfirm = { vm.rename(card.id, it); renameOf = null; focusCard(card.id) },
+            onDismiss = { renameOf = null; focusCard(card.id) },
+        )
     }
 
     episodesOf?.let { card ->
@@ -345,10 +390,11 @@ private fun CinemaPosterCard(
     card: CinemaCard,
     art: CinemaArt?,
     onOpen: () -> Unit,
-    onRescrape: () -> Unit,
+    onActions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val title = art?.title?.takeIf { it.isNotBlank() } ?: card.title
+    // The name the user typed wins over the source's, which wins over the file's own.
+    val title = art?.displayTitle ?: card.title
     val year = (art?.year ?: card.year)?.toString()
     val source = art?.source?.let { sourceLabel(it) }
     val line = when {
@@ -363,9 +409,67 @@ private fun CinemaPosterCard(
         modifier = modifier,
         rating = art?.rating,
         line = line?.takeIf { it.isNotBlank() },
-        onLongClick = onRescrape,
+        onLongClick = onActions,
     ) {
         CinemaPosterArt(card, art)
+    }
+}
+
+/**
+ * ☰ what a long press on a card offers: play it, name it by hand, or ask the sources about it again.
+ *
+ * A centred panel rather than a floating menu beside the poster: the wall is a grid of 200×300
+ * cards, and a panel the size of four rows has nowhere to hang without covering the card it belongs
+ * to. The server the card came from is the eyebrow, the year and the poster's source its line.
+ */
+@Composable
+private fun CinemaCardMenu(
+    card: CinemaCard,
+    art: CinemaArt?,
+    onPlay: () -> Unit,
+    onRename: () -> Unit,
+    onRefreshMetadata: () -> Unit,
+    onRestoreName: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { first.requestFocus() } }
+    StagePopup(
+        onDismiss = onDismiss,
+        title = art?.displayTitle ?: card.title,
+        eyebrow = card.serverTitle,
+        body = listOfNotNull(
+            (art?.year ?: card.year)?.toString(),
+            art?.source?.let { sourceLabel(it) },
+        ).joinToString(" · ").ifBlank { null },
+        width = 760.mpx,
+    ) {
+        StagePopupOption(
+            title = stringResource(if (card.kind == CinemaKind.MOVIE) R.string.cinema_play else R.string.cinema_episodes),
+            onClick = onPlay,
+            modifier = Modifier.focusRequester(first),
+            leading = { StagePopupIcon(OwnTVIcon.PLAY) },
+        )
+        StagePopupOption(
+            title = stringResource(R.string.cinema_menu_rename),
+            subtitle = stringResource(R.string.cinema_menu_rename_desc),
+            onClick = onRename,
+            leading = { StagePopupIcon(OwnTVIcon.PENCIL) },
+        )
+        StagePopupOption(
+            title = stringResource(R.string.cinema_menu_metadata),
+            subtitle = stringResource(R.string.cinema_menu_metadata_desc),
+            onClick = onRefreshMetadata,
+            leading = { StagePopupIcon(OwnTVIcon.REFRESH) },
+        )
+        // Only while there is something to drop: an absent row says the name is the source's own.
+        if (art?.customTitle != null) {
+            StagePopupOption(
+                title = stringResource(R.string.cinema_menu_restore),
+                onClick = onRestoreName,
+                leading = { StagePopupIcon(OwnTVIcon.CLOSE) },
+            )
+        }
     }
 }
 

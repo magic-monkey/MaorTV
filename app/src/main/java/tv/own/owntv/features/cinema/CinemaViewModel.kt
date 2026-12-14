@@ -16,4 +16,7 @@ class CinemaViewModel(private val repository: CinemaRepository) : ViewModel() {
     fun refresh(force: Boolean = false) = repository.refresh(force)
 
     fun rescrape(id: String) = repository.rescrape(id)
+
+    /** Names a card by hand; an empty [title] goes back to the name the source gave it. */
+    fun rename(id: String, title: String?) = repository.rename(id, title)
 }
