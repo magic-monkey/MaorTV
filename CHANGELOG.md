@@ -7,6 +7,19 @@
 > Issue numbers that are part of a title are fine; explanatory parentheticals are not. The detail —
 > what, why, files and verification — belongs in the commit message, never here.
 
+## v1.2 — 2026-12-14
+
+### ✨ New features
+- **播放按钮移入底部播放条**：上一集 / 快退 / 播放暂停 / 快进 / 下一集居中排列，不再浮在画面中央
+- **界面随屏幕等比缩放**：按屏幕宽度计算，不再受电视台自称的 PPI 影响
+- **侧栏更新呼吸灯**：有新版本时品牌标上方亮起，光标移上去分裂出气泡显示版本号，按确认直接更新
+- **使用期间也会检查更新**：不必重启应用，停在任意页面都会发现新发行版
+
+### 🔧 Fixes
+- **海报被一次刮削失败清空**：没刮到不再覆盖已有海报
+- **影视页顶部与右上角状态条重叠**：标题与操作分两行
+- **填了自己的 TMDB 密钥仍没有海报**：自己的密钥优先于内置通道
+
 ## v1.1 — 2026-12-14
 
 ### ✨ New features
