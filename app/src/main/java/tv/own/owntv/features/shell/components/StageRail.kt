@@ -97,13 +97,13 @@ enum class RailState {
 data class NowPlayingRail(val logoUrl: String?, val audioMode: Boolean, val playing: Boolean)
 
 /**
- * The rail order for the live-TV-only build: Search, Home, Live TV, Guide. More last.
+ * The rail order for this build: Search, Home, Live TV, Cinema, Guide. More last.
  *
- * 直播专版：点播（Movies / Series）、体育（Sports）、下载（Downloads）、本地文件（Files）分区
+ * 直播 + 影视：点播（Movies / Series）、体育（Sports）、下载（Downloads）、本地文件（Files）分区
  * 不再出现在导航栏。它们的代码仍在 core 里，只是没有入口；需要恢复时把对应 MainSection 加回来即可。
  */
 private val StageRailOrder = listOf(
-    MainSection.SEARCH, MainSection.HOME, MainSection.LIVE_TV, MainSection.EPG,
+    MainSection.SEARCH, MainSection.HOME, MainSection.LIVE_TV, MainSection.CINEMA, MainSection.EPG,
 )
 
 /** The rail's width with names: Normal 280 · Wide 340 · Extra wide 400; Compact is the 84 capsule. */
@@ -327,6 +327,7 @@ private val MainSection.stageIcon: OwnTVIcon
         MainSection.SEARCH -> OwnTVIcon.SEARCH
         MainSection.HOME -> OwnTVIcon.HOME
         MainSection.LIVE_TV -> OwnTVIcon.LIVE_TV
+        MainSection.CINEMA -> OwnTVIcon.MOVIES
         MainSection.EPG -> OwnTVIcon.EPG
         MainSection.SPORTS -> OwnTVIcon.SPORTS
         MainSection.MOVIES -> OwnTVIcon.MOVIES

@@ -192,6 +192,9 @@ fun OwnTVShell(
     // mini-player's own controls. Read straight from settings so both entry points stay in sync.
     val settingsRepo = koinInject<tv.own.owntv.core.settings.SettingsRepository>()
     val remoteFiles = koinInject<tv.own.owntv.core.files.RemoteFiles>()
+    // 影视: which saved WebDAV server a card belongs to, and the editor its "Add server" button opens.
+    val cinemaServers = koinInject<tv.own.owntv.core.download.DownloadServerProfileStore>()
+    val downloadDestination = koinInject<tv.own.owntv.core.download.DownloadDestination>()
     val remoteShortcutsEnabled by settingsRepo.chNavEnabled.collectAsStateWithLifecycle(initialValue = true)
     val audioBackKeepsPlaying by settingsRepo.audioBackKeepsPlaying.collectAsStateWithLifecycle(initialValue = true)
     val clockColors by settingsRepo.clockColors.collectAsStateWithLifecycle(initialValue = tv.own.owntv.core.settings.ClockColors())
@@ -231,6 +234,7 @@ fun OwnTVShell(
     var vodEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
     var downloadsEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
     var filesEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
+    var cinemaEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
     var filesLastPlayed by remember { mutableStateOf<String?>(null) }
     var searchEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
     // Search opened from the rail leaves focus there, like every section; the remote's Search key,
@@ -1575,6 +1579,29 @@ fun OwnTVShell(
                             },
                         )
 
+                        selectedSection == MainSection.CINEMA -> tv.own.owntv.features.cinema.CinemaScreen(
+                            contentStart = if (navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED) 64.mpx else 150.mpx,
+                            onChildFocused = { focusedLayer = ShellLayer.CONTENT },
+                            onEntryHook = { cinemaEntry = it },
+                            onPlay = { card, file ->
+                                scope.launch {
+                                    val profile = cinemaServers.byId(card.serverId) ?: return@launch
+                                    // The folder's own listing, so same-name subtitles beside the film come with it.
+                                    val listing = runCatching { remoteFiles.webdav(profile, file.folder) }.getOrNull() ?: return@launch
+                                    val entries = listing.visible(tv.own.owntv.core.files.FileSort.NAME, false)
+                                    val target = entries.firstOrNull { it.name == file.name } ?: return@launch
+                                    val headers = remoteFiles.webdavHeaders(profile)
+                                    openFullscreen(MainSection.CINEMA)
+                                    liveVm.stopPreview()
+                                    player.playLocalFiles(context, listing, entries, target, 0, null, headers) { subtitle ->
+                                        remoteFiles.webdavSidecar(profile, subtitle, java.io.File(context.cacheDir, "webdav_subtitles"))
+                                    }
+                                }
+                            },
+                            onAddServer = { downloadDestination.addServer() },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+
                         selectedSection == MainSection.SPORTS -> tv.own.owntv.features.sports.SportsScreen(
                             onPlayChannel = { ch, zap -> scope.launch { if (liveVm.ensurePlayingByIdAsync(ch.id, zap)) openFullscreen(MainSection.LIVE_TV) } },
                             onAddPlaylist = { onSelectSection(MainSection.SETTINGS) },
@@ -1660,6 +1687,7 @@ fun OwnTVShell(
                     MainSection.MOVIES, MainSection.SERIES -> vodEntry
                     MainSection.DOWNLOADS -> downloadsEntry
                     MainSection.FILES -> filesEntry
+                    MainSection.CINEMA -> cinemaEntry
                     MainSection.SEARCH -> searchEntry
                     MainSection.MORE -> moreEntry
                     MainSection.SPORTS -> sportsEntry

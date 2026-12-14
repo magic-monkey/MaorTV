@@ -11,6 +11,7 @@ import tv.own.owntv.features.more.MoreCountsViewModel
 import tv.own.owntv.features.shell.RailCountsViewModel
 import org.koin.dsl.module
 import tv.own.owntv.features.categorylock.CategoryLockViewModel
+import tv.own.owntv.features.cinema.CinemaViewModel
 import tv.own.owntv.features.customize.CustomizeItemsViewModel
 import tv.own.owntv.features.customize.CustomizeViewModel
 import tv.own.owntv.features.settings.lock.SettingsPinViewModel
@@ -75,6 +76,8 @@ val appModule = module {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
     }
     viewModelOf(::HomeViewModel)
+    // 影视: the wall reads core's CinemaRepository, which outlives the screen.
+    viewModelOf(::CinemaViewModel)
     viewModelOf(::SetupViewModel)
     viewModelOf(::DisplaySizeViewModel)
     // Takes a Context first; Koin resolves it from androidContext().

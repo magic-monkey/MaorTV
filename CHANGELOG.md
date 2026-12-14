@@ -7,6 +7,20 @@
 > Issue numbers that are part of a title are fine; explanatory parentheticals are not. The detail —
 > what, why, files and verification — belongs in the commit message, never here.
 
+## v1.0 — 2026-12-14
+
+### ✨ New features
+- **WebDAV 影视库**：添加服务器后自动扫描，以海报墙浏览
+- **自动刮削海报**：豆瓣优先，刮削不到再换 TMDB，剧集再退 TVMaze
+- **影视独立入口**：左侧导航新增「影视」，与直播同级
+- **电影 / 电视剧两个子模块**：顶部切换，并显示各自数量
+
+### 🔧 Fixes
+- **蓝光原盘只生成一张卡片**：BDMV / VIDEO_TS 整盘算一部电影，不再逐个流文件
+- **纯数字集号的剧集不再被拆成多部电影**
+- **海报墙顶部按钮不再被状态条遮挡**
+- **刮削海报时不再崩溃**
+
 ## v0.8 — 2026-12-12
 
 ### 🔧 Fixes
