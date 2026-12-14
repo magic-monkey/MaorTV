@@ -7,6 +7,17 @@
 > Issue numbers that are part of a title are fine; explanatory parentheticals are not. The detail —
 > what, why, files and verification — belongs in the commit message, never here.
 
+## v1.1 — 2026-12-14
+
+### ✨ New features
+- **导航光标即切页**：在左侧导航上下移动，右侧页面随即切换，不必再按一次确认
+- **打开应用直接回到上次的电视台**
+- **影视默认按加入时间排序**：最新收录的排在最前
+- **影视页新增排序选项**：顶部「排序」按钮在「添加日期」与「A–Z」间切换
+
+### 🔧 Fixes
+- **从播放器返回影视页**：焦点落在海报墙上
+
 ## v1.0 — 2026-12-14
 
 ### ✨ New features

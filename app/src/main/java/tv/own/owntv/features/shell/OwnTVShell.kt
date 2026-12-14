@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
@@ -140,6 +141,11 @@ fun OwnTVShell(
     isOffline: Boolean = false,
     onExitApp: () -> Unit,
     onSwitchProfile: () -> Unit,
+    /**
+     * Bumped by the Activity each time the launcher opens the app again while it is still in memory
+     * (a cold launch is the profile's start-up choice instead). 0 until that happens.
+     */
+    relaunchTick: Int = 0,
     // Called once the profile's start-up choice has been applied; the splash waits for it.
     onStartupSettled: () -> Unit = {},
 ) {
@@ -161,6 +167,13 @@ fun OwnTVShell(
     val contentLtr = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Ltr
     val homeFirstRowFocus = remember { FocusRequester() }
     var focusedLayer by remember { mutableStateOf(ShellLayer.SIDEBAR) }
+    // The rail opens the section its cursor is on, without an OK: the shell follows the row that
+    // holds focus once it settles, so holding ▲ / ▼ through three entries loads one page, not three.
+    var railCursorSection by remember { mutableStateOf<MainSection?>(null) }
+    // True while the cursor browses the rail. The page under it changes as it moves, and almost every
+    // screen focuses its first row as it composes — which pulled the cursor out of the rail after one
+    // step. So the page stays unfocusable until ▶ (or OK on a row) hands it over.
+    var railCursorBrowsing by remember { mutableStateOf(false) }
     var showExit by remember { mutableStateOf(false) }
     var showAvatarPicker by remember { mutableStateOf(false) }
     var showAvatarChooser by remember { mutableStateOf(false) }
@@ -589,6 +602,25 @@ fun OwnTVShell(
         }
         tv.own.owntv.core.util.Perf.stamp("startup-settled")
         onStartupSettled()
+    }
+
+    // Opening the app again from the launcher, with the process still alive, is the set-top-box
+    // "switch it on" as well: back into the last channel, not the page that happened to be left open.
+    // A cold launch is the start-up choice above (same two choices lead here); a pinned channel, the
+    // Guide or Favorites is the user's own instruction and is left alone. Something already playing —
+    // a docked film, a channel — is also left alone: this only fills an empty screen.
+    LaunchedEffect(relaunchTick) {
+        if (relaunchTick <= 0 || playerMode != PlayerMode.NONE) return@LaunchedEffect
+        val mode = resumeSettings.startupMode(resumeSettings.activeProfileId.first()).first()
+        if (mode != tv.own.owntv.core.settings.StartupMode.HOME &&
+            mode != tv.own.owntv.core.settings.StartupMode.LAST_CHANNEL
+        ) return@LaunchedEffect
+        val ch = liveVm.lastWatchedLiveChannel()?.takeIf { liveVm.isVisibleToActiveProfile(it) }
+            ?: return@LaunchedEffect
+        railCursorBrowsing = false
+        zapSource = MainSection.LIVE_TV
+        liveVm.watchFullscreen(ch, emptyList())
+        playerMode = PlayerMode.FULLSCREEN
     }
 
     // Movies/Series/Live load on first open via their reactive Paging flows — their indexed first page is
@@ -1230,6 +1262,14 @@ fun OwnTVShell(
               if (section == MainSection.SEARCH) searchTakesFocus = false
               onSelectSection(section)
           }
+          // The rail's cursor opens sections on its own. 140 ms of stillness is the difference
+          // between skimming a rail and loading every page passed on the way.
+          LaunchedEffect(railCursorSection) {
+              val target = railCursorSection ?: return@LaunchedEffect
+              if (target == selectedSection) return@LaunchedEffect
+              kotlinx.coroutines.delay(RAIL_CURSOR_SETTLE_MS)
+              selectFromNav(target)
+          }
           // Audio Mode: the now-playing bar — in the top bar left of the weather chip, or in the Stage
           // cluster in the Continue pill's place. Present only while PlayerMode.AUDIO.
           val audioBarContent: (@Composable () -> Unit)? = if (playerMode == PlayerMode.AUDIO) {
@@ -1318,6 +1358,11 @@ fun OwnTVShell(
                                 }
                                 .focusRequester(contentAreaFocus)
                                 .focusRestorer()
+                                // Browsing the rail changes the page under the cursor; the page must
+                                // not answer by taking the cursor itself (most screens focus their
+                                // first row as they compose). ▶ hands it back — see StageRail's
+                                // onLeftRail, which clears this before entering.
+                                .focusProperties { canFocus = !railCursorBrowsing || restoreFocus }
                                 .focusGroup(),
                         ),
                 ) {
@@ -1583,6 +1628,8 @@ fun OwnTVShell(
                             contentStart = if (navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED) 64.mpx else 150.mpx,
                             onChildFocused = { focusedLayer = ShellLayer.CONTENT },
                             onEntryHook = { cinemaEntry = it },
+                            restoreFocus = restoreFocus,
+                            onRestored = { restoreFocus = false },
                             onPlay = { card, file ->
                                 scope.launch {
                                     val profile = cinemaServers.byId(card.serverId) ?: return@launch
@@ -1671,6 +1718,7 @@ fun OwnTVShell(
                 selected = selectedSection,
                 visibleSections = visibleSections,
                 onSelect = selectFromNav,
+                onSectionFocused = { railCursorSection = it },
                 count = { section -> railCounts[section]?.takeIf { it > 0 } },
                 detail = { section -> railDetail(section, railDetails) },
                 profileName = profileName.ifBlank { stringResource(R.string.common_own_tv_user) },
@@ -1693,7 +1741,8 @@ fun OwnTVShell(
                     MainSection.SPORTS -> sportsEntry
                     else -> null
                 },
-                onFocused = { focusedLayer = ShellLayer.SIDEBAR },
+                onFocused = { focusedLayer = ShellLayer.SIDEBAR; railCursorBrowsing = true },
+                onLeftRail = { railCursorBrowsing = false },
                 nowPlaying = nowPlayingRail,
                 onNowPlaying = enterNowPlaying,
             )
@@ -2424,3 +2473,9 @@ private fun railDetail(section: MainSection, d: RailDetails): String? = when (se
 
 /** How recently ◀ / ▶ or [focusRail] must have happened for a rail visit to open the rail. */
 private const val RAIL_KEY_WINDOW_MS = 400L
+
+/**
+ * How long the rail's cursor must rest on a section before the shell opens it. Long enough that a
+ * held ▲ / ▼ loads one page, short enough that a single step feels instant.
+ */
+private const val RAIL_CURSOR_SETTLE_MS = 140L

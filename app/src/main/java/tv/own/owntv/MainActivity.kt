@@ -18,6 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -103,6 +104,12 @@ open class MainActivity : ComponentActivity() {
     // The sole locale authority (SharedPreferences-backed; see docs/internationalization.md 0b).
     private val localeStore: tv.own.owntv.core.i18n.LocaleStore by inject()
     private var pendingDeepLink by mutableStateOf<LauncherDeepLink?>(null)
+    /**
+     * Counts launcher reopens of a process that is still alive. A cold launch is the profile's
+     * start-up choice; coming back from HOME is not — the shell hears this and returns to the
+     * channel, the way a set-top box does. (A deep link carries data and is not counted here.)
+     */
+    private var relaunchTick by mutableIntStateOf(0)
 
     /**
      * Wrap the Activity base with the selected locale so its own `Resources` resolve correctly —
@@ -120,6 +127,9 @@ open class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         pendingDeepLink = LauncherDeepLink.parse(intent.data)
+        // The launcher opening the app again (HOME, then its icon or the recent list): the shell turns
+        // this into "back into the channel", the way switching a set-top box on does.
+        if (intent.data == null) relaunchTick++
         Log.d(TAG, "onNewIntent deepLinkHost=${intent.data?.host} deepLinkType=${pendingDeepLink?.javaClass?.simpleName ?: "none"}")
     }
 
@@ -507,6 +517,7 @@ open class MainActivity : ComponentActivity() {
                                     // authentication and raises the request.
                                     gateSession.requestSwitchProfile()
                                 },
+                                relaunchTick = relaunchTick,
                                 modifier = Modifier.fillMaxSize(),
                             )
                             // No unexpected combination of asynchronous state may fall through to

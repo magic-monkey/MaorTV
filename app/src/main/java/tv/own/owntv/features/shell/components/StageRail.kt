@@ -139,6 +139,11 @@ fun StageRail(
     selected: MainSection,
     visibleSections: Set<MainSection>,
     onSelect: (MainSection) -> Unit,
+    /**
+     * Where the cursor is, before OK: moving through the rail opens each section in turn, so the
+     * remote never needs a second press just to see a page. The shell debounces it.
+     */
+    onSectionFocused: (MainSection) -> Unit = {},
     count: (MainSection) -> Int?,
     detail: @Composable (MainSection) -> String?,
     profileName: String,
@@ -154,6 +159,11 @@ fun StageRail(
     /** A screen's own way in, when it has one (Home returns to the exact control left from). */
     enterContent: (() -> Boolean)? = null,
     onFocused: () -> Unit,
+    /**
+     * The cursor has left the rail for the page — by ▶, by OK on a row, or by Back. The shell uses it
+     * to make the page focusable again; while the cursor browses the rail the page must not take it.
+     */
+    onLeftRail: () -> Unit = {},
     nowPlaying: NowPlayingRail?,
     onNowPlaying: () -> Unit,
 ) {
@@ -206,6 +216,12 @@ fun StageRail(
     val namesAlpha: () -> Float = {
         ((railWidth.value - capsuleWidth) / (namesWidth - capsuleWidth).coerceAtLeast(1.mpx) * 2f - 1f).coerceIn(0f, 1f)
     }
+    // Into the page: the screen's own way in when it has one, the page's requester otherwise. A
+    // failure is worth a retry — the page may be one frame short of composing.
+    val enterContentNow: () -> Boolean = {
+        enterContent?.invoke() == true ||
+            runCatching { contentFocusRequester.requestFocus() }.getOrDefault(false)
+    }
 
     Box(modifier.fillMaxSize()) {
         if (state == RailState.OPEN && open) {
@@ -236,23 +252,30 @@ fun StageRail(
                     // Every entry from the content lands on the selected section, not on whatever item
                     // happens to line up; moves inside the rail do not re-trigger this.
                     val entered = it.hasFocus && !hasFocus
+                    val left = !it.hasFocus && hasFocus
                     hasFocus = it.hasFocus
                     if (it.hasFocus) onFocused()
+                    if (left) onLeftRail()
                     if (entered) scope.launch { runCatching { selectedItemFocusRequester.requestFocus() } }
                 }
                 .focusProperties {
                     onExit = {
                         val out = if (rtl) FocusDirection.Left else FocusDirection.Right
-                        if (requestedFocusDirection == out && enterContent != null) {
+                        if (requestedFocusDirection == out) {
                             // Focus cannot be moved from inside a focus change: stop this one, and let
-                            // the screen place focus itself on the next frame.
+                            // the screen place focus itself on the next frame. The page is handed back
+                            // first — it is unfocusable while the cursor browses the rail, and a page
+                            // that cannot take focus would leave the cursor stuck in the rail.
                             cancelFocusChange()
                             scope.launch {
+                                onLeftRail()
                                 withFrameNanos { }
-                                if (!enterContent()) runCatching { contentFocusRequester.requestFocus() }
+                                if (!enterContentNow()) {
+                                    // One more frame: a screen whose own way in is still composing.
+                                    withFrameNanos { }
+                                    enterContentNow()
+                                }
                             }
-                        } else if (requestedFocusDirection == out && runCatching { contentFocusRequester.requestFocus() }.getOrDefault(false)) {
-                            cancelFocusChange()
                         }
                     }
                 }
@@ -263,7 +286,12 @@ fun StageRail(
                     val out = if (rtl) Key.DirectionLeft else Key.DirectionRight
                     if (e.key != out) return@onKeyEvent false
                     if (e.type == KeyEventType.KeyDown) scope.launch {
-                        if (enterContent?.invoke() != true) runCatching { contentFocusRequester.requestFocus() }
+                        onLeftRail()
+                        withFrameNanos { }
+                        if (!enterContentNow()) {
+                            withFrameNanos { }
+                            enterContentNow()
+                        }
                     }
                     true
                 }
@@ -311,6 +339,7 @@ fun StageRail(
                     active = section == selected ||
                         (section == MainSection.MORE && selected == MainSection.SETTINGS),
                     onClick = { onSelect(section) },
+                    onFocused = { onSectionFocused(section) },
                     modifier = if (section == focusSection) Modifier.focusRequester(selectedItemFocusRequester) else Modifier,
                 )
             }
@@ -402,6 +431,8 @@ private fun RailItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     accentIcon: Boolean = false,
+    /** Fires when the cursor lands on this row: the section opens without waiting for OK. */
+    onFocused: () -> Unit = {},
 ) {
     val a = stageAccent
     val r = 20.mpx
@@ -410,7 +441,9 @@ private fun RailItem(
         radius = r,
         // At least 60, not exactly: with a large font size the name and its detail line need more, and a
         // fixed height cut the detail line off (#7.2).
-        modifier = modifier.then(if (open) Modifier.fillMaxWidth().heightIn(min = 58.mpx) else Modifier.size(58.mpx)),
+        modifier = modifier
+            .then(if (open) Modifier.fillMaxWidth().heightIn(min = 58.mpx) else Modifier.size(58.mpx))
+            .onFocusChanged { if (it.isFocused) onFocused() },
         idle = if (active) Modifier.background(a.accent.copy(alpha = 0.14f), RoundedCornerShape(r)) else Modifier,
         contentAlignment = if (open) Alignment.CenterStart else Alignment.Center,
     ) { focused ->

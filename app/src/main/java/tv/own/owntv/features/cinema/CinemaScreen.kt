@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -52,6 +53,7 @@ import tv.own.owntv.ui.stage.StagePoster
 import tv.own.owntv.ui.stage.StageSegmented
 import tv.own.owntv.ui.theme.StageColors
 import tv.own.owntv.ui.theme.mpx
+import tv.own.owntv.ui.theme.stageAccent
 import tv.own.owntv.ui.theme.stageText
 
 /**
@@ -61,6 +63,10 @@ import tv.own.owntv.ui.theme.stageText
  * shows, each with its own count. One card per film, one per show. A film plays on OK; a show opens
  * its episodes. A long press asks the sources for that card's poster again, which is the only way
  * to fix a wrong match without waiting for the cache to expire.
+ *
+ * The wall is ordered by when a title landed on the server, newest first — that is what a library
+ * grows into, so what was just added is the first thing seen. The header's sort button switches to
+ * name order, for the times a library is being browsed rather than watched.
  */
 @Composable
 fun CinemaScreen(
@@ -70,6 +76,9 @@ fun CinemaScreen(
     onPlay: (CinemaCard, CinemaFile) -> Unit,
     onAddServer: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Arrived here by Back from the player: take focus into the wall (a rail visit does not). */
+    restoreFocus: Boolean = false,
+    onRestored: () -> Unit = {},
     vm: CinemaViewModel = koinViewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -77,16 +86,29 @@ fun CinemaScreen(
     var episodesOf by remember { mutableStateOf<CinemaCard?>(null) }
     // Films and shows are two libraries of their own: the wall shows one of them at a time.
     var series by remember { mutableStateOf(false) }
-    val movies = state.cards.filter { it.kind == CinemaKind.MOVIE }
-    val shows = state.cards.filter { it.kind == CinemaKind.SERIES }
-    val cards = if (series) shows else movies
+    var sort by remember { mutableStateOf(CinemaSort.ADDED) }
+    var sortOpen by remember { mutableStateOf(false) }
+    val collator = remember { java.text.Collator.getInstance().apply { strength = java.text.Collator.PRIMARY } }
+    val movies = remember(state.cards) { state.cards.filter { it.kind == CinemaKind.MOVIE } }
+    val shows = remember(state.cards) { state.cards.filter { it.kind == CinemaKind.SERIES } }
+    val cards = remember(series, movies, shows, sort, collator) {
+        (if (series) shows else movies).sortedWith(
+            when (sort) {
+                CinemaSort.ADDED -> compareByDescending<CinemaCard> { it.addedAt }
+                    .thenComparator { a, b -> collator.compare(a.title, b.title) }
+                CinemaSort.NAME -> Comparator { a, b -> collator.compare(a.title, b.title) }
+            },
+        )
+    }
     val firstCard = remember { FocusRequester() }
     val addServer = remember { FocusRequester() }
+    val sortButton = remember { FocusRequester() }
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val context = LocalContext.current
 
-    // The other library starts at its top, not wherever the one just left was scrolled to.
-    LaunchedEffect(series) { runCatching { gridState.scrollToItem(0) } }
+    // The other library starts at its top, not wherever the one just left was scrolled to. A new
+    // order is the same thing: the first card of the new order is where reading starts.
+    LaunchedEffect(series, sort) { runCatching { gridState.scrollToItem(0) } }
 
     // The servers are read on every visit: the wall is already there from the last one, and a film
     // added to the share in between shows up without the user having to find a refresh button.
@@ -99,11 +121,13 @@ fun CinemaScreen(
         }
         onDispose { onEntryHook(null) }
     }
-    // Arriving at the section (not from the rail) lands on the wall rather than nowhere.
-    LaunchedEffect(empty) {
-        if (empty) return@LaunchedEffect
+    // Back from the player lands on the wall. A rail visit does not: the cursor stays in the rail
+    // to keep picking, and ▶ goes into the wall through [onEntryHook].
+    LaunchedEffect(restoreFocus, empty) {
+        if (!restoreFocus) return@LaunchedEffect
         withFrameNanos { }
-        runCatching { firstCard.requestFocus() }
+        runCatching { if (empty) addServer.requestFocus() else firstCard.requestFocus() }
+        onRestored()
     }
 
     Column(
@@ -136,6 +160,9 @@ fun CinemaScreen(
                     shows = shows.size,
                     series = series,
                     onSeries = { series = it },
+                    sort = sort,
+                    onSort = { sortOpen = true },
+                    sortFocus = sortButton,
                     onRefresh = vm::refresh,
                     onAddServer = onAddServer,
                 )
@@ -155,6 +182,36 @@ fun CinemaScreen(
                     onOpen = { if (card.kind == CinemaKind.MOVIE) onPlay(card, card.primary) else episodesOf = card },
                     onRescrape = { vm.rescrape(card.id) },
                     modifier = if (card.id == cards.firstOrNull()?.id) Modifier.focusRequester(firstCard) else Modifier,
+                )
+            }
+        }
+    }
+
+    if (sortOpen) {
+        val firstOption = remember { FocusRequester() }
+        LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { firstOption.requestFocus() } }
+        StagePopup(
+            onDismiss = { sortOpen = false; runCatching { sortButton.requestFocus() } },
+            title = stringResource(if (series) R.string.content_sort_series_title else R.string.content_sort_movies_title),
+            width = 620.mpx,
+        ) {
+            CinemaSort.entries.forEachIndexed { index, option ->
+                StagePopupOption(
+                    title = stringResource(option.labelRes),
+                    onClick = {
+                        sort = option
+                        sortOpen = false
+                        runCatching { sortButton.requestFocus() }
+                    },
+                    modifier = if (index == 0) Modifier.focusRequester(firstOption) else Modifier,
+                    chosen = option == sort,
+                    leading = {
+                        OwnTVIcon(
+                            if (option == sort) OwnTVIcon.CHECK else OwnTVIcon.SORT,
+                            if (option == sort) stageAccent.accent else StageColors.Dim,
+                            Modifier.size(20.mpx),
+                        )
+                    },
                 )
             }
         }
@@ -183,6 +240,22 @@ fun CinemaScreen(
 private val POSTER_WIDTH = 200.mpx
 private val POSTER_HEIGHT = 300.mpx
 
+/** The wall's order. Recently added first is the default — see [CinemaScreen]. */
+private enum class CinemaSort(val labelRes: Int) {
+    ADDED(R.string.settings_sort_date_added),
+    NAME(R.string.settings_sort_alpha),
+}
+
+/**
+ * When the newest file behind a card was written on the server — a film's own file, or a show's
+ * newest episode. WebDAV reports each entry's `getlastmodified`, which is the one timestamp a share
+ * always has (a real creation time is an optional property many servers never send), and on a media
+ * share it is the moment the file was copied in. 0 when the server sent none, so those cards fall
+ * to the name tie-break rather than jumping to the top.
+ */
+private val CinemaCard.addedAt: Long
+    get() = files.maxOfOrNull { it.modifiedAt ?: 0L } ?: 0L
+
 @Composable
 private fun CinemaHeader(
     state: CinemaState,
@@ -190,6 +263,9 @@ private fun CinemaHeader(
     shows: Int,
     series: Boolean,
     onSeries: (Boolean) -> Unit,
+    sort: CinemaSort,
+    onSort: () -> Unit,
+    sortFocus: FocusRequester,
     onRefresh: () -> Unit,
     onAddServer: () -> Unit,
 ) {
@@ -208,6 +284,11 @@ private fun CinemaHeader(
                 ),
                 selected = if (series) 1 else 0,
                 onSelect = { onSeries(it == 1) },
+            )
+            StageButton(
+                stringResource(R.string.content_epg_sort_button, stringResource(sort.labelRes)),
+                onSort, icon = OwnTVIcon.SORT, height = 56.mpx, textSize = 20,
+                modifier = Modifier.focusRequester(sortFocus),
             )
             StageButton(stringResource(R.string.cinema_refresh), onRefresh, icon = OwnTVIcon.REFRESH, height = 56.mpx, textSize = 20)
             StageButton(stringResource(R.string.cinema_add_server), onAddServer, icon = OwnTVIcon.ADD, height = 56.mpx, textSize = 20)
