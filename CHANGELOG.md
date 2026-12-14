@@ -7,6 +7,11 @@
 > Issue numbers that are part of a title are fine; explanatory parentheticals are not. The detail —
 > what, why, files and verification — belongs in the commit message, never here.
 
+## v1.2.1 — 2026-12-14
+
+### 🔧 Fixes
+- **按「刷新」要等一小时才补海报**：手动刷新立即重新刮削所有还没有海报的卡片
+
 ## v1.2 — 2026-12-14
 
 ### ✨ New features

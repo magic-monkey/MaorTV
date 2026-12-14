@@ -12,7 +12,8 @@ class CinemaViewModel(private val repository: CinemaRepository) : ViewModel() {
     val state = repository.state
     val servers = repository.servers
 
-    fun refresh() = repository.refresh()
+    /** [force] asks about every card without a poster now, instead of waiting out the retry window. */
+    fun refresh(force: Boolean = false) = repository.refresh(force)
 
     fun rescrape(id: String) = repository.rescrape(id)
 }

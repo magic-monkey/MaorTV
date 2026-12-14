@@ -163,7 +163,7 @@ fun CinemaScreen(
                     sort = sort,
                     onSort = { sortOpen = true },
                     sortFocus = sortButton,
-                    onRefresh = vm::refresh,
+                    onRefresh = { vm.refresh(force = true) },
                     onAddServer = onAddServer,
                 )
             }
@@ -305,6 +305,8 @@ private fun CinemaHeader(
             horizontalArrangement = Arrangement.spacedBy(18.mpx),
             modifier = Modifier.padding(top = 12.mpx),
         ) {
+            // Refresh is the user asking for it, so it also re-asks every card that has no poster
+            // instead of waiting out core's retry hour; the automatic scan on entry still respects it.
             StageButton(stringResource(R.string.cinema_refresh), onRefresh, icon = OwnTVIcon.REFRESH, height = 56.mpx, textSize = 20)
             StageButton(stringResource(R.string.cinema_add_server), onAddServer, icon = OwnTVIcon.ADD, height = 56.mpx, textSize = 20)
             if (status != null) {
