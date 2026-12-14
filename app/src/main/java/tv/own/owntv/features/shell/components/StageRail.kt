@@ -3,7 +3,13 @@ package tv.own.owntv.features.shell.components
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -47,16 +53,24 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.roundToInt
+import tv.own.owntv.ui.theme.animationsOn
 import androidx.tv.material3.Text
 import kotlinx.coroutines.launch
 import tv.own.owntv.R
@@ -72,6 +86,7 @@ import tv.own.owntv.ui.stage.StageSurface
 import tv.own.owntv.ui.stage.drawBoxShadow
 import tv.own.owntv.ui.stage.stageGlass
 import tv.own.owntv.ui.theme.StageColors
+import tv.own.owntv.ui.theme.LocalStagePalette
 import tv.own.owntv.ui.theme.mpx
 import tv.own.owntv.ui.theme.ownTvTween
 import tv.own.owntv.ui.theme.stageAccent
@@ -161,6 +176,13 @@ fun StageRail(
     onFocused: () -> Unit,
     nowPlaying: NowPlayingRail?,
     onNowPlaying: () -> Unit,
+    /**
+     * A release newer than this build, or null for none. Non-null draws the breathing update beacon
+     * above the brand — the one rail item that only exists while there is something to install.
+     */
+    updateVersion: String? = null,
+    /** OK on the beacon: the shell opens the update dialog. */
+    onUpdateClick: () -> Unit = {},
 ) {
     val open = (state == RailState.OPEN || state == RailState.PINNED) && size != NavSize.COMPACT
     val counts = size >= NavSize.WIDE
@@ -169,6 +191,13 @@ fun StageRail(
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val scope = rememberCoroutineScope()
     var hasFocus by remember { mutableStateOf(false) }
+    // The beacon's bubble is drawn in this root Box, not in the rail: the rail clips its own contents
+    // to the animated width, so a bubble budded inside it would be cut off in the 84 px capsule.
+    var rootOrigin by remember { mutableStateOf(Rect.Zero) }
+    var beaconBounds by remember { mutableStateOf(Rect.Zero) }
+    var beaconFocused by remember { mutableStateOf(false) }
+    var railRight by remember { mutableStateOf(0f) }
+    val density = LocalDensity.current
     // Search, Settings and More all land on a rail item: Search has its own, Settings lives behind More.
     val focusSection = when {
         selected == MainSection.SETTINGS || selected == MainSection.MORE -> MainSection.MORE
@@ -218,7 +247,11 @@ fun StageRail(
             runCatching { contentFocusRequester.requestFocus() }.getOrDefault(false)
     }
 
-    Box(modifier.fillMaxSize()) {
+    Box(
+        modifier
+            .fillMaxSize()
+            .onGloballyPositioned { rootOrigin = it.boundsInWindow() },
+    ) {
         if (state == RailState.OPEN && open) {
             Box(Modifier.fillMaxSize().background(StageColors.Scrim))
         }
@@ -230,6 +263,8 @@ fun StageRail(
                 .align(Alignment.CenterStart)
                 .offset(x = edge)
                 .then(if (full) Modifier.padding(vertical = 24.mpx).fillMaxHeight() else Modifier)
+                // Where the beacon's bubble buds from: the rail's right edge at its animated width.
+                .onGloballyPositioned { railRight = it.boundsInWindow().right }
                 // The animated width is read here, in layout, so each frame of the widening re-lays the
                 // rail out without recomposing it.
                 .layout { measurable, constraints ->
@@ -302,6 +337,14 @@ fun StageRail(
             horizontalAlignment = if (shown) Alignment.Start else Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.mpx),
         ) {
+            if (updateVersion != null) {
+                RailUpdateBeacon(
+                    open = shown,
+                    onClick = onUpdateClick,
+                    onFocus = { beaconFocused = it },
+                    onPlace = { beaconBounds = it },
+                )
+            }
             RailBrand(shown, namesAlpha)
             if (nowPlaying != null) {
                 RailItem(
@@ -336,6 +379,16 @@ fun StageRail(
             if (full) Spacer(Modifier.weight(1f))
             RailSeparator(shown)
             RailProfile(shown, namesAlpha, profileName, profileLine.takeIf { counts }, avatarId, avatarPath, onSwitchProfile, onPickAvatar)
+        }
+
+        // Buds out of the beacon while it holds focus: the version that release carries, drawn to the
+        // rail's right, where the rail itself draws nothing. Not focusable — it is a label, not a button.
+        if (updateVersion != null && beaconFocused && state != RailState.HIDDEN) {
+            RailUpdateBubble(
+                version = updateVersion,
+                x = with(density) { (railRight - rootOrigin.left).toDp() } + 16.mpx,
+                y = with(density) { (beaconBounds.center.y - rootOrigin.top).toDp() } - 23.mpx,
+            )
         }
     }
 }
@@ -374,8 +427,118 @@ private fun RailEdgeGlow(modifier: Modifier) {
     )
 }
 
-/** The mark (50), with the wordmark beside it when the rail is open (`.brandrow`, 0 10 18 padding). */
+/**
+ * `.beacon`: the update beacon above the brand — a 30 px accent disc with a breathing halo, drawn only
+ * while a release newer than this build exists, so nothing is on screen when there is nothing to
+ * install. It occupies a rail row's height (58) in either state, so the rail does not resize when the
+ * beacon appears or when the rail opens; OK opens the update dialog.
+ */
 @Composable
+private fun RailUpdateBeacon(
+    open: Boolean,
+    onClick: () -> Unit,
+    onFocus: (Boolean) -> Unit,
+    onPlace: (Rect) -> Unit,
+) {
+    StageSurface(
+        onClick = onClick,
+        radius = 15.mpx,
+        modifier = Modifier
+            .padding(start = if (open) 18.mpx else 0.mpx, top = 14.mpx, bottom = 14.mpx)
+            .size(30.mpx)
+            .onFocusChanged { onFocus(it.isFocused) }
+            .onGloballyPositioned { onPlace(it.boundsInWindow()) },
+        // A ring outside the disc rather than a fill: the beacon keeps its own breathing glow, and a
+        // filled accent circle at this size reads as a button that is already pressed.
+        focusStyle = StageFocus.POSTER,
+        contentAlignment = Alignment.Center,
+    ) { _ ->
+        val a = stageAccent
+        // One 1.6 s breathing cycle. With Animations Off the halo is drawn still instead of running a
+        // transition: `infiniteRepeatable` must never be handed the 0 ms tween that ownTvTween returns.
+        val scale: Float
+        val halo: Float
+        if (animationsOn) {
+            val breath = rememberInfiniteTransition(label = "updateBeacon")
+            scale = breath.animateFloat(
+                initialValue = 1.05f,
+                targetValue = 1.75f,
+                animationSpec = infiniteRepeatable(tween(1_600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                label = "beaconScale",
+            ).value
+            halo = breath.animateFloat(
+                initialValue = 0.30f,
+                targetValue = 0.04f,
+                animationSpec = infiniteRepeatable(tween(1_600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                label = "beaconHalo",
+            ).value
+        } else {
+            scale = 1.4f
+            halo = 0.16f
+        }
+        Box(
+            modifier = Modifier
+                .size(30.mpx)
+                .drawBehind {
+                    val r = size.minDimension / 2f
+                    // The halo reaches well past the disc, so the pulse reads from the sofa: a ring that
+                    // only hugged the disc looked like a static border, not a breathing light.
+                    drawCircle(a.accent.copy(alpha = halo), radius = r * scale, center = center)
+                    drawCircle(a.accent, radius = r, center = center)
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            OwnTVIcon(OwnTVIcon.DOWNLOADS, a.onAccent, Modifier.size(16.mpx))
+        }
+    }
+}
+
+/**
+ * The pill that buds out of the beacon while it holds focus: the release's version, so the sofa learns
+ * what is waiting without opening anything. Measured at its final size and revealed by a window that
+ * grows from the beacon side, which is what makes it read as splitting off the beacon rather than as a
+ * card fading in. Never focusable — it is a label.
+ */
+@Composable
+private fun RailUpdateBubble(version: String, x: Dp, y: Dp) {
+    val grow = remember { Animatable(0f) }
+    // Read here, not inside the effect: ownTvTween is composable and the effect body is not.
+    val spec: androidx.compose.animation.core.AnimationSpec<Float> = ownTvTween(240)
+    LaunchedEffect(Unit) { grow.animateTo(1f, spec) }
+    val palette = LocalStagePalette.current
+    val accent = stageAccent.accent
+    Row(
+        modifier = Modifier
+            .offset(x = x, y = y)
+            .layout { measurable, constraints ->
+                val full = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+                val width = (full.width * grow.value).roundToInt().coerceAtLeast(1)
+                layout(width, full.height) { full.place(0, 0) }
+            }
+            .clipToBounds()
+            // Opaque, not glass: the bubble opens over a page of titles and posters, and the rail's own
+            // glass let that text read straight through the version number.
+            .drawBehind {
+                val r = 23.mpx.toPx()
+                drawBoxShadow(palette.shadowTint.copy(alpha = 0.3f), 26.mpx.toPx(), r, dy = 8.mpx.toPx())
+                drawRoundRect(palette.page, cornerRadius = CornerRadius(r))
+                drawRoundRect(accent.copy(alpha = 0.22f), cornerRadius = CornerRadius(r), style = Stroke(1.mpx.toPx()))
+            }
+            .padding(horizontal = 24.mpx)
+            .height(46.mpx),
+        horizontalArrangement = Arrangement.spacedBy(12.mpx),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.update_beacon_version, version),
+            style = stageText(17, 700),
+            color = StageColors.Text,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** The mark (50), with the wordmark beside it when the rail is open (`.brandrow`, 0 10 18 padding). */@Composable
 private fun ColumnScope.RailBrand(open: Boolean, namesAlpha: () -> Float) {
     val icon = rememberAppliedIcon()
     if (!open) {

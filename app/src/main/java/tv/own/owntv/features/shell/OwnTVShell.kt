@@ -843,6 +843,17 @@ fun OwnTVShell(
         railIdleHidden -> tv.own.owntv.features.shell.components.RailState.HIDDEN
         else -> tv.own.owntv.features.shell.components.RailState.CAPSULE
     }
+    // The update state is held here rather than beside the prompt card: the rail's beacon reads it on
+    // every browse screen, and it has to outlive the card — "Later" dismisses the card, not the fact
+    // that a newer release exists, so [availableUpdate] only ever changes when a check says something
+    // different.
+    val updateManager: UpdateManager = koinInject()
+    val updateState by updateManager.state.collectAsStateWithLifecycle()
+    var availableUpdate by remember { mutableStateOf<String?>(null) }
+    var showChangelog by remember { mutableStateOf(false) }
+    LaunchedEffect(updateState) {
+        (updateState as? UpdateManager.State.Available)?.let { availableUpdate = it.info.version }
+    }
     // The playlist chip reflects the active filter: "All playlists" when none is chosen (id <= 0), the
     // chosen playlist's name otherwise. With a single playlist there's nothing to switch, so just its name.
     val playlistLabel = when {
@@ -1739,6 +1750,14 @@ fun OwnTVShell(
                 onFocused = { focusedLayer = ShellLayer.SIDEBAR },
                 nowPlaying = nowPlayingRail,
                 onNowPlaying = enterNowPlaying,
+                // Only while a newer release is known: the beacon is not a permanent rail item.
+                updateVersion = availableUpdate,
+                onUpdateClick = {
+                    // After "Later" the manager is back at Idle with the release forgotten, so ask
+                    // again before opening, or the dialog would sit on a spinner that never turns.
+                    if (updateManager.state.value !is UpdateManager.State.Available) updateManager.check()
+                    showChangelog = true
+                },
             )
           }
         }
@@ -2404,10 +2423,7 @@ fun OwnTVShell(
             )
     }
 
-        val updateManager = koinInject<UpdateManager>()
         var showStartupToast by remember { mutableStateOf(false) }
-        var showChangelog by remember { mutableStateOf(false) }
-        val settingsRepo = koinInject<tv.own.owntv.core.settings.SettingsRepository>()
         val updateCheckOnStart by settingsRepo.updateCheckOnStart.collectAsStateWithLifecycle(initialValue = false)
         LaunchedEffect(updateCheckOnStart) {
             // Once per launch: a rebuilt shell must not bring the "latest version" card back.
@@ -2416,6 +2432,19 @@ fun OwnTVShell(
                 shellVm.startupUpdateCheckDone = true
                 showStartupToast = true
                 updateManager.check()
+            }
+        }
+        // And while the app stays in use: a television is left on for days, so the launch check alone
+        // would leave the beacon stale for as long as nobody closes the app. Only runs when the user
+        // asked for automatic checks; a manual check in Settings still lights the beacon either way.
+        LaunchedEffect(updateCheckOnStart) {
+            if (!updateCheckOnStart) return@LaunchedEffect
+            while (true) {
+                kotlinx.coroutines.delay(UPDATE_RECHECK_MS)
+                val running = updateManager.state.value
+                if (running !is UpdateManager.State.Checking && running !is UpdateManager.State.Downloading) {
+                    updateManager.check()
+                }
             }
         }
         if (showChangelog) {
@@ -2467,6 +2496,13 @@ private fun railDetail(section: MainSection, d: RailDetails): String? = when (se
 
 /** How recently ◀ / ▶ or [focusRail] must have happened for a rail visit to open the rail. */
 private const val RAIL_KEY_WINDOW_MS = 400L
+
+/**
+ * How often the app asks GitHub about a newer release while it stays in use. A TV is left on for
+ * days at a time, so the launch check alone would keep the rail's update beacon stale for as long as
+ * nobody closes the app; half an hour is far below GitHub's anonymous allowance.
+ */
+private const val UPDATE_RECHECK_MS = 30 * 60 * 1_000L
 
 /**
  * How long the rail's cursor must rest on a section before the shell opens it. Long enough that a
