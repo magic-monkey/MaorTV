@@ -37,7 +37,7 @@ permissions:
 
 env:
   # Must equal android.yml's CORE_SHA: both build core from the same pinned commit.
-  CORE_SHA: 3765c7dc6a0de93c6016823a056b95b9e17d4cde
+  CORE_SHA: 12f74ec8845a8e5758c72166b1a35c80f68db45c
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

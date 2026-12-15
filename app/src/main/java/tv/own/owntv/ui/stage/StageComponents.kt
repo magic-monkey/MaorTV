@@ -159,6 +159,8 @@ fun StageSurface(
     highlighted: Boolean = false,
     /** The focus colours; the player's chrome passes its on-video accent. */
     accent: StageAccent = stageAccent,
+    /** Off keeps the control still while focused (a row of adjacent buttons then never breathes). */
+    liftOnFocus: Boolean = true,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -166,7 +168,7 @@ fun StageSurface(
     val palette = LocalStagePalette.current
     Box(
         modifier = modifier
-            .stageLift(focused, focusStyle)
+            .stageLift(focused, focusStyle, liftOnFocus = liftOnFocus)
             .then(if (focused) Modifier.stageFocusDecor(focusStyle, radius, accent, palette) else idle)
             .stageClickable(interaction, enabled, onClick, onLongClick),
         contentAlignment = contentAlignment,
@@ -175,8 +177,14 @@ fun StageSurface(
 
 /** The PRIMARY (1.04) and POSTER (1.08, from 50% 40%) lift; FX and FILLED stay put. An episode lifts 1.06 from 50% 30%. */
 @Composable
-private fun Modifier.stageLift(focused: Boolean, style: StageFocus, episode: Boolean = false): Modifier {
+private fun Modifier.stageLift(
+    focused: Boolean,
+    style: StageFocus,
+    episode: Boolean = false,
+    liftOnFocus: Boolean = true,
+): Modifier {
     val lift = when {
+        !liftOnFocus -> 1f
         episode -> 1.06f
         style == StageFocus.PRIMARY -> 1.04f
         style == StageFocus.POSTER -> 1.08f
@@ -260,6 +268,8 @@ fun StageButton(
     tinted: Boolean = false,
     /** A glyph after the label: the ▾ of "● Record ▾". */
     trailingIcon: OwnTVIcon? = null,
+    /** Off keeps the button still on focus, for actions sitting side by side. */
+    liftOnFocus: Boolean = true,
 ) {
     val a = stageAccent
     val r = StageRadii.Button
@@ -268,7 +278,8 @@ fun StageButton(
         radius = r,
         modifier = modifier.height(height).then(if (round) Modifier.width(height) else Modifier),
         focusStyle = StageFocus.PRIMARY,
-        idle = if (tinted) Modifier.background(a.accent.copy(alpha = 0.2f), RoundedCornerShape(r)) else Modifier.stageGlass(r),
+        liftOnFocus = liftOnFocus,
+        idle = if (tinted) Modifier.stageGlass(r).background(a.accent.copy(alpha = 0.2f), RoundedCornerShape(r)) else Modifier.stageGlass(r),
         contentAlignment = Alignment.Center,
     ) { focused ->
         val color = if (focused) a.onAccent else if (tinted) a.accent else StageColors.Text

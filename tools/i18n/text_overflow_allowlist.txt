@@ -1,1 +1,2 @@
 # path<TAB>normalized-call-identity<TAB>occurrence<TAB>justification
+app/src/main/java/tv/own/owntv/features/cinema/CinemaScreen.kt	Text(text)	1	Teaser synopsis clips at two lines so the tail can be wiped by the page-coloured fade instead of an ellipsis; the full text is one scroll down.

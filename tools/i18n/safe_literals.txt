@@ -54,9 +54,62 @@
 1	technical	app/src/main/java/tv/own/owntv/features/autostart/WakeListenerService.kt	owntv_auto_start
 1	log	app/src/main/java/tv/own/owntv/features/categorylock/CategoryLockViewModel.kt	CategoryLock
 1	log	app/src/main/java/tv/own/owntv/features/categorylock/CategoryLockViewModel.kt	home rows refresh after a lock change failed profile=$pid
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	\0
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	$base $it
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	$it fps
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	%.1f Mbps
+1	regex	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	(\\d+(?:\\.\\d+)?)\\s*fps
+2	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	1080p
+2	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	2.0
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	2160p
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	4K
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	4k
+2	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	5.1
+2	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	7.1
+2	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	720p
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	AAC
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	AC3
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	AV1
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	Atmos
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	DDP
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	DTS
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	DTS-HD
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	DV
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	FLAC
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	H.264
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	HDR
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	HDR10+
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	HEVC
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	TrueHD
+1	regex	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	[^a-z0-9+]+
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	aac
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	ac3
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	atmos
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	av1
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	avc
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	ddp
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	dolbyvision
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	dovi
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	dts
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	dtshd
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	dv
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	eac3
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	flac
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	h264
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	h265
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	hdr
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	hdr10
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	hdr10+
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	hdr10plus
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	hevc
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	truehd
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	uhd
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	x264
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaFileSpecs.kt	x265
 1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaScreen.kt	sidecar
 1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaScreen.kt	tmdb
-1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaScreen.kt	·
+2	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaScreen.kt	w185
+4	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaScreen.kt	·
 1	empty	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsScreen.kt	\0
 1	assertion	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsViewModel.kt	EPISODE not applicable
 2	assertion	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsViewModel.kt	EPISODE not applicable to category items

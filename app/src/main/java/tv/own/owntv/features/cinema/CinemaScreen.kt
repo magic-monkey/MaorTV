@@ -1,35 +1,60 @@
 package tv.own.owntv.features.cinema
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,6 +64,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import java.io.File
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import tv.own.owntv.R
@@ -51,17 +77,21 @@ import tv.own.owntv.core.files.LocalFile
 import tv.own.owntv.core.files.LocalFileKind
 import tv.own.owntv.core.files.LocalFileProgress
 import tv.own.owntv.core.files.LocalFileProgressStore
+import tv.own.owntv.core.metadata.MetadataImages
 import tv.own.owntv.core.settings.SettingsRepository
 import tv.own.owntv.ui.components.OwnTVIcon
 import tv.own.owntv.ui.components.ResumeDialog
 import tv.own.owntv.ui.components.formatTimestamp
+import tv.own.owntv.ui.components.trapAllFocusExit
 import tv.own.owntv.ui.stage.StageButton
 import tv.own.owntv.ui.stage.StagePopup
 import tv.own.owntv.ui.stage.StagePopupOption
 import tv.own.owntv.ui.stage.StagePopupIcon
 import tv.own.owntv.ui.stage.StagePoster
 import tv.own.owntv.ui.stage.StageSegmented
+import tv.own.owntv.ui.theme.LocalStagePalette
 import tv.own.owntv.ui.theme.StageColors
+import tv.own.owntv.ui.theme.StageRadii
 import tv.own.owntv.ui.theme.mpx
 import tv.own.owntv.ui.theme.stageAccent
 import tv.own.owntv.ui.theme.stageText
@@ -70,10 +100,11 @@ import tv.own.owntv.ui.theme.stageText
  * 影视 — the films and shows on the saved WebDAV servers, as a poster wall.
  *
  * Films and shows are two libraries side by side: the header's switch picks which one the wall
- * shows, each with its own count. One card per film, one per show. A film plays on OK; a show opens
- * its episodes. A long press opens that card's menu — play, rename it, ask the sources for its
- * metadata and poster again — which is the only way to fix a wrong match or a name taken from a
- * file with release tags in it, without waiting for the cache to expire.
+ * shows, each with its own count. One card per film, one per show. OK on a card opens its title page —
+ * the artwork at a readable size, what the scraper found, and the button that plays or carries on —
+ * and the page's "Edit metadata" holds the ways to fix a wrong card: a name typed by hand, a fresh
+ * scrape, or dropping the typed name again. Starting a film lives on that page alone, so no key has
+ * to mean both "play" and "menu" any more.
  *
  * The wall is ordered by when a title landed on the server, newest first — that is what a library
  * grows into, so what was just added is the first thing seen. The header's sort button switches to
@@ -113,9 +144,11 @@ fun CinemaScreen(
     var series by remember { mutableStateOf(false) }
     var sort by remember { mutableStateOf(CinemaSort.ADDED) }
     var sortOpen by remember { mutableStateOf(false) }
-    // The card whose long-press menu is open, and the card being named by hand. They are two steps
-    // of the same gesture, so they never hold the same card at once.
-    var menuOf by remember { mutableStateOf<CinemaCard?>(null) }
+    // A poster opens its own title page: the artwork, what the scraper found, and the way in to play
+    // it, name it or ask the sources again. The card being named by hand is a step above that page.
+    var detailOf by remember { mutableStateOf<CinemaCard?>(null) }
+    var editOf by remember { mutableStateOf<CinemaCard?>(null) }
+    var matchOf by remember { mutableStateOf<CinemaCard?>(null) }
     var renameOf by remember { mutableStateOf<CinemaCard?>(null) }
     // The film a press asked to carry on with, held until the prompt is answered. Nothing is playing
     // while it is set, so it can never be a second start behind the first.
@@ -138,8 +171,13 @@ fun CinemaScreen(
     val firstCard = remember { FocusRequester() }
     val addServer = remember { FocusRequester() }
     val sortButton = remember { FocusRequester() }
+    // The title page's own controls: where a poster's press lands, and where a dialog it opened
+    // hands the cursor back to.
+    val detailPlay = remember { FocusRequester() }
+    val detailEdit = remember { FocusRequester() }
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     // The other library starts at its top, not wherever the one just left was scrolled to. A new
     // order is the same thing: the first card of the new order is where reading starts.
@@ -149,7 +187,9 @@ fun CinemaScreen(
     // added to the share in between shows up without the user having to find a refresh button.
     LaunchedEffect(servers.size) { vm.refresh() }
 
-    val empty = state.cards.isEmpty() && !state.scanning
+    // The wall is drawn from whatever the store had last time; "nothing yet" is only true once
+    // that cache has actually been read and the server answered with no cards.
+    val empty = state.loaded && state.cards.isEmpty() && !state.scanning
     DisposableEffect(onEntryHook, empty) {
         onEntryHook {
             runCatching { if (empty) addServer.requestFocus() else firstCard.requestFocus() }.getOrDefault(false)
@@ -160,15 +200,42 @@ fun CinemaScreen(
     // to keep picking, and ▶ goes into the wall through [onEntryHook].
     LaunchedEffect(restoreFocus, empty) {
         if (!restoreFocus) return@LaunchedEffect
+        // A title page is still open over the wall: its own play control holds the cursor, and
+        // pulling focus down to the grid would put it behind the page.
+        if (detailOf != null) { onRestored(); return@LaunchedEffect }
         withFrameNanos { }
         runCatching { if (empty) addServer.requestFocus() else firstCard.requestFocus() }
         onRestored()
     }
 
     // A menu is one level down from the wall; closing it must not throw the cursor to the top of it.
+    // A single request made in the same event that tears the overlay down is dropped while the
+    // overlay still holds focus, which left the wall with no focused poster at all; keep asking
+    // over the next frames until the cursor lands.
     fun focusCard(id: String) {
         val target = if (id == cards.firstOrNull()?.id) firstCard else cardFocus[id]
-        runCatching { target?.requestFocus() }
+        scope.launch {
+            // The title page is torn down by the recomposition of the frame after detailOf clears,
+            // and its focused control leaving composition drops focus stage by stage; asking before
+            // that teardown has landed is accepted and then overridden. Let the teardown frame pass
+            // before the first request, then keep asking until the poster holds focus.
+            repeat(2) { withFrameNanos { } }
+            repeat(FOCUS_RETRY_FRAMES) {
+                if (runCatching { target?.requestFocus() == true }.getOrDefault(false)) return@launch
+                withFrameNanos { }
+            }
+        }
+    }
+
+    // Closing an overlay on the title page hands the cursor back to its own control, frame by frame
+    // until the overlay has let the focus go (a single request is dropped while it still holds it).
+    fun focusLater(target: FocusRequester) {
+        scope.launch {
+            repeat(FOCUS_RETRY_FRAMES) {
+                withFrameNanos { }
+                if (runCatching { target.requestFocus() }.getOrDefault(false)) return@launch
+            }
+        }
     }
 
     // The address the player will open — the same string player-core keys a saved position by, so it
@@ -199,12 +266,18 @@ fun CinemaScreen(
         }
     }
 
+    // The wall and the title page it opens share one box: the page is a layer over the wall, not a
+    // dialog window, because the player swaps the shell's content area out from under both.
+    Box(modifier) {
     Column(
         modifier
             .fillMaxSize()
             .onFocusChanged { if (it.hasFocus) onChildFocused() }
             .focusGroup(),
     ) {
+        // The cache is still being read: an empty prompt here would flash the "add a server" page
+        // over a library that is about to appear a frame later.
+        if (!state.loaded) return@Column
         if (empty) {
             CinemaEmpty(
                 hasServers = servers.isNotEmpty(),
@@ -250,13 +323,31 @@ fun CinemaScreen(
                 CinemaPosterCard(
                     card = card,
                     art = state.art[card.id],
-                    onOpen = { if (card.kind == CinemaKind.MOVIE) play(card, card.primary) else episodesOf = card },
-                    onActions = { menuOf = card },
+                    onOpen = { detailOf = card },
                     progress = watchedFraction(card),
                     modifier = Modifier.focusRequester(if (card.id == cards.firstOrNull()?.id) firstCard else requester),
                 )
             }
         }
+    }
+
+    // The title page, laid over the wall. A long press is no longer the way in: OK opens this page,
+    // and everything the old menu did lives here, one step from the film it belongs to.
+    detailOf?.let { card ->
+        CinemaDetail(
+            card = card,
+            art = state.art[card.id],
+            saved = savedRow(card, card.primary),
+            contentStart = contentStart,
+            playFocus = detailPlay,
+            editFocus = detailEdit,
+            onNeedDetails = { vm.loadDetails(card.id) },
+            onPlay = { play(card, card.primary) },
+            onEpisodes = { episodesOf = card },
+            onEdit = { editOf = card },
+            onBack = { detailOf = null; focusCard(card.id) },
+        )
+    }
     }
 
     if (sortOpen) {
@@ -289,19 +380,93 @@ fun CinemaScreen(
         }
     }
 
-    menuOf?.let { card ->
-        CinemaCardMenu(
+    // The title page's "Edit metadata": the three things that fix a wrong card, one level down from
+    // the page itself so the page's main action stays "play".
+    editOf?.let { card ->
+        CinemaEditMenu(
             card = card,
             art = state.art[card.id],
-            onPlay = {
-                menuOf = null
-                if (card.kind == CinemaKind.MOVIE) play(card, card.primary) else episodesOf = card
+            onRename = { editOf = null; renameOf = card },
+            onRefreshMetadata = { editOf = null; vm.rescrape(card.id); focusLater(detailEdit) },
+            onMatchTitle = {
+                editOf = null
+                matchOf = card
+                vm.searchMatches(card.id)
             },
-            onRename = { menuOf = null; renameOf = card },
-            onRefreshMetadata = { menuOf = null; vm.rescrape(card.id); focusCard(card.id) },
-            onRestoreName = { menuOf = null; vm.rename(card.id, null); focusCard(card.id) },
-            onDismiss = { menuOf = null; focusCard(card.id) },
+            onRestoreName = { editOf = null; vm.rename(card.id, null); focusLater(detailEdit) },
+            onDismiss = { editOf = null; focusLater(detailEdit) },
         )
+    }
+
+    // "Match another title": the TMDB hits the card's own names and year could mean, so the user
+    // can pick the right one when two films share a name or a year in the file name is wrong.
+    matchOf?.let { card ->
+        val matches = state.matches[card.id]
+        val art = state.art[card.id]
+        val items = matches?.items.orEmpty()
+        val failed = matches?.failed == true
+        val first = remember(card.id) { FocusRequester() }
+        // The results replace the "searching" text a moment later: land on the first row (or the
+        // retry row) as soon as there is something to focus.
+        LaunchedEffect(items.size, failed, matches?.loading) {
+            if (items.isNotEmpty() || failed) {
+                kotlinx.coroutines.delay(60)
+                runCatching { first.requestFocus() }
+            }
+        }
+        fun closeMatch(returnTo: FocusRequester) {
+            matchOf = null
+            vm.clearMatches(card.id)
+            focusLater(returnTo)
+        }
+        StagePopup(
+            onDismiss = { closeMatch(detailEdit) },
+            title = stringResource(R.string.cinema_match_title),
+            eyebrow = art?.displayTitle ?: card.title,
+            body = when {
+                matches?.loading == true -> stringResource(R.string.cinema_match_searching)
+                failed -> stringResource(R.string.cinema_match_failed)
+                items.isEmpty() -> stringResource(R.string.cinema_match_empty)
+                else -> null
+            },
+            width = 820.mpx,
+        ) {
+            if (failed) {
+                StagePopupOption(
+                    title = stringResource(R.string.cinema_refresh),
+                    subtitle = stringResource(R.string.cinema_match_failed),
+                    onClick = { vm.searchMatches(card.id) },
+                    modifier = Modifier.focusRequester(first),
+                    leading = { StagePopupIcon(OwnTVIcon.REFRESH) },
+                )
+            }
+            items.forEachIndexed { index, hit ->
+                val yearText = hit.year?.toString()
+                val original = hit.originalTitle?.takeIf { it.isNotBlank() && !it.equals(hit.title, ignoreCase = true) }
+                val overview = hit.overview?.takeIf { it.isNotBlank() }
+                val head = when {
+                    yearText != null && original != null -> stringResource(R.string.cinema_card_line, yearText, original)
+                    else -> yearText ?: original
+                }
+                val subtitle = when {
+                    head != null && overview != null -> stringResource(R.string.cinema_card_line, head, overview)
+                    else -> head ?: overview
+                }
+                StagePopupOption(
+                    title = hit.title,
+                    subtitle = subtitle,
+                    chosen = art?.tmdbId == hit.tmdbId,
+                    onClick = {
+                        matchOf = null
+                        vm.clearMatches(card.id)
+                        vm.pickMatch(card.id, hit)
+                        focusLater(detailPlay)
+                    },
+                    modifier = if (index == 0) Modifier.focusRequester(first) else Modifier,
+                    leading = { MatchPoster(hit.posterPath) },
+                )
+            }
+        }
     }
 
     renameOf?.let { card ->
@@ -312,15 +477,15 @@ fun CinemaScreen(
             label = stringResource(R.string.cinema_rename_label),
             hint = stringResource(R.string.cinema_rename_hint),
             confirmLabel = stringResource(R.string.common_save),
-            onConfirm = { vm.rename(card.id, it); renameOf = null; focusCard(card.id) },
-            onDismiss = { renameOf = null; focusCard(card.id) },
+            onConfirm = { vm.rename(card.id, it); renameOf = null; if (detailOf != null) runCatching { detailEdit.requestFocus() } else focusCard(card.id) },
+            onDismiss = { renameOf = null; if (detailOf != null) runCatching { detailEdit.requestFocus() } else focusCard(card.id) },
         )
     }
 
     episodesOf?.let { card ->
         val firstEpisode = remember(card.id) { FocusRequester() }
         StagePopup(
-            onDismiss = { episodesOf = null },
+            onDismiss = { episodesOf = null; runCatching { detailPlay.requestFocus() } },
             title = card.title,
             eyebrow = stringResource(R.string.cinema_episodes),
         ) {
@@ -345,7 +510,7 @@ fun CinemaScreen(
             positionMs = position,
             onResume = { resumeOf = null; onPlay(card, file, position) },
             onStartOver = { resumeOf = null; onPlay(card, file, 0) },
-            onDismiss = { resumeOf = null; focusCard(card.id) },
+            onDismiss = { resumeOf = null; if (detailOf != null) runCatching { detailPlay.requestFocus() } else focusCard(card.id) },
         )
     }
 }
@@ -458,7 +623,6 @@ private fun CinemaPosterCard(
     card: CinemaCard,
     art: CinemaArt?,
     onOpen: () -> Unit,
-    onActions: () -> Unit,
     /** How far the film got, for the bar along its artwork — null when nothing is saved. */
     progress: Float? = null,
     modifier: Modifier = Modifier,
@@ -479,7 +643,6 @@ private fun CinemaPosterCard(
         modifier = modifier,
         rating = art?.rating,
         line = line?.takeIf { it.isNotBlank() },
-        onLongClick = onActions,
         progress = progress,
     ) {
         CinemaPosterArt(card, art)
@@ -487,19 +650,467 @@ private fun CinemaPosterCard(
 }
 
 /**
- * ☰ what a long press on a card offers: play it, name it by hand, or ask the sources about it again.
+ * The title page a poster opens.
  *
- * A centred panel rather than a floating menu beside the poster: the wall is a grid of 200×300
- * cards, and a panel the size of four rows has nowhere to hang without covering the card it belongs
- * to. The server the card came from is the eyebrow, the year and the poster's source its line.
+ * The artwork is the page and fills it: a TMDB backdrop runs edge to edge across the whole first
+ * screen, with only its lowest strip washed into the page colour behind the things that sit in the
+ * lower-left corner — the title, and under it the play button, "Edit metadata" and, on the same
+ * row to their right, a two-line dash of the synopsis whose last words fade out if there is more.
+ * Without a backdrop (the details still arriving, or a card TMDB never matched) the poster itself
+ * fills the first screen the same way, cropped to the page behind the same wash and words; only a
+ * card with no artwork at all falls back to the words alone on the page colour.
+ *
+ * Everything else lives below the first screen, with nothing there to take focus, and is read by
+ * walking the page down half a screen at a time: the synopsis in full, the facts (runtime, year,
+ * rating, picture), the genre line, the cast and the file's own details.
+ *
+ * It is drawn as a layer over the wall, not a dialog window: the player swaps the shell's content
+ * area out from under this screen, and a window would outlive the page it was opened from.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CinemaCardMenu(
+private fun CinemaDetail(
     card: CinemaCard,
     art: CinemaArt?,
+    saved: LocalFileProgress?,
+    contentStart: Dp,
+    playFocus: FocusRequester,
+    editFocus: FocusRequester,
+    onNeedDetails: () -> Unit,
     onPlay: () -> Unit,
+    onEpisodes: () -> Unit,
+    onEdit: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val page = LocalStagePalette.current.page
+    val accent = stageAccent
+    val title = art?.displayTitle ?: card.title
+    // Wide backdrop first; without one the poster fills the screen edge to edge the same way. A path
+    // whose file is missing counts as absent, so a broken download can never leave a blank page.
+    val backdrop = art?.backdropPath?.takeIf { it.isNotBlank() && File(it).isFile }
+    val poster = art?.posterPath?.takeIf { it.isNotBlank() && File(it).isFile }
+    val position = saved?.positionMs?.takeIf { it >= 10_000 }
+    val runtime = art?.runtimeMinutes?.takeIf { it > 0 }
+    val year = art?.year ?: card.year
+    val rating = art?.rating?.takeIf { it.isNotBlank() }
+    val genres = art?.genres.orEmpty()
+    val cast = art?.cast.orEmpty()
+    val overview = art?.overview?.takeIf { it.isNotBlank() }
+    // A show's page lists its episodes; a film with more than one file is a film with several cuts.
+    val hasFiles = card.kind == CinemaKind.SERIES || card.files.size > 1
+    val specs = fileSpecs(card.primary, art?.runtimeMinutes)
+    val sizeText = card.primary.sizeBytes?.let { android.text.format.Formatter.formatShortFileSize(context, it) }
+    val runtimeLine = runtime?.let { runtimeText(it) }
+    val ratingLine = rating?.let { stringResource(R.string.cinema_detail_rating, it) }
+    val metaLine = listOfNotNull(runtimeLine, year?.toString(), ratingLine, specs.video)
+        .joinToString(" · ").ifBlank { null }
+    val genreLine = genres.joinToString(" · ").ifBlank { null }
+    val specLine = listOfNotNull(sizeText, specs.codec, specs.video, specs.audio, specs.bitrate, specs.fps)
+        .joinToString(" · ").ifBlank { null }
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+
+    // Whether the viewer has moved the page themselves. Until they have, the page stays pinned to
+    // the top: focusing Play makes Compose bring the focused control into view, and on this page
+    // that call landed at the bottom of the synopsis instead of leaving the artwork on screen.
+    var userScrolled by remember(card.id) { mutableStateOf(false) }
+    // Android TV's default bring-into-view pivots: it scrolls the focused control to 30% of the
+    // screen height even when it already sits on screen. Every focus change between the buttons
+    // therefore moved the page and the pin above snapped it back, a flash on each press. The
+    // plain edge rule only scrolls by the part of the control outside the viewport, which is
+    // zero while the buttons (and their row) are visible.
+    val edgeBringIntoView = remember {
+        object : BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+                val trailing = offset + size
+                return when {
+                    offset >= 0f && trailing <= containerSize -> 0f
+                    offset < 0f && trailing > containerSize -> 0f
+                    kotlin.math.abs(offset) < kotlin.math.abs(trailing - containerSize) -> offset
+                    else -> trailing - containerSize
+                }
+            }
+        }
+    }
+    LaunchedEffect(scroll) {
+        androidx.compose.runtime.snapshotFlow { scroll.value }.collect { value ->
+            if (!userScrolled && value != 0) runCatching { scroll.scrollTo(0) }
+        }
+    }
+    // Keyed on the branch too: the backdrop arriving swaps the whole first-screen subtree (poster
+    // layout to backdrop layout) and the Play button underneath the focus goes with it, which used
+    // to leave the page with nothing focused and the wall behind it taking the next key press.
+    LaunchedEffect(card.id, backdrop != null) {
+        onNeedDetails()
+        // Always open on the artwork: whatever had focus (even a control below the first screen)
+        // must not leave the page scrolled past the picture when the title page appears. The first
+        // focus requests can be dropped while the wall behind is still handing focus over, so keep
+        // asking frame by frame until Play has it, and hold the offset at the top until then.
+        repeat(FOCUS_RETRY_FRAMES) {
+            withFrameNanos { }
+            if (!userScrolled && scroll.value != 0) runCatching { scroll.scrollTo(0) }
+            if (runCatching { playFocus.requestFocus() }.getOrDefault(false)) {
+                withFrameNanos { }
+                if (!userScrolled && scroll.value != 0) runCatching { scroll.scrollTo(0) }
+                return@LaunchedEffect
+            }
+        }
+    }
+    BackHandler(onBack = onBack)
+
+    CompositionLocalProvider(LocalBringIntoViewSpec provides edgeBringIntoView) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(page).trapAllFocusExit().focusGroup()) {
+        val pageHeight = maxHeight
+        val step = with(LocalDensity.current) { pageHeight.toPx() * 0.55f }
+        Column(
+            Modifier.fillMaxSize()
+                // Down/up walk the page half a screen at a time until the end is reached; past
+                // that the keys fall through to focus, which is how the episode picker below the
+                // first screen is reached and how the cursor climbs back to Play.
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    val direction = when (event.key) {
+                        Key.DirectionDown -> 1
+                        Key.DirectionUp -> -1
+                        else -> 0
+                    }
+                    if (direction == 0) return@onPreviewKeyEvent false
+                    val current = scroll.value
+                    val target = if (direction > 0) {
+                        minOf(current + step, scroll.maxValue.toFloat())
+                    } else {
+                        maxOf(current - step, 0f)
+                    }
+                    if (target == current.toFloat()) return@onPreviewKeyEvent false
+                    userScrolled = true
+                    scope.launch { runCatching { scroll.animateScrollTo(target.toInt(), tween(SCROLL_MS)) } }
+                    true
+                }
+                .verticalScroll(scroll),
+        ) {
+            // The first screen: the artwork edge to edge and only three things on it, in the
+            // lower-left corner. Keeping the block that short is what leaves the picture the page.
+            Box(Modifier.fillMaxWidth().height(pageHeight)) {
+                if (backdrop != null) {
+                    AsyncImage(
+                        model = File(backdrop), contentDescription = null,
+                        contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
+                    )
+                    // The wash only where the words are: the lowest strip, left to right, fading
+                    // upwards, so everything above the title is the untouched backdrop.
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(
+                                0f to page.copy(alpha = 0f),
+                                0.68f to page.copy(alpha = 0f),
+                                0.78f to page.copy(alpha = 0.50f),
+                                0.86f to page.copy(alpha = 0.86f),
+                                0.94f to page.copy(alpha = 0.97f),
+                                0.99f to page,
+                                1f to page,
+                            ),
+                        ),
+                    )
+                    Column(
+                        Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                            .padding(start = contentStart + 24.mpx, end = 64.mpx, bottom = 18.mpx),
+                        verticalArrangement = Arrangement.spacedBy(8.mpx),
+                    ) {
+                        Text(
+                            title, style = stageText(30, 800), color = StageColors.Text,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 780.mpx),
+                        )
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(20.mpx),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MainActions(position, hasFiles, onPlay, onEpisodes, onEdit, playFocus, editFocus)
+                            if (overview != null) {
+                                TeaserOverview(overview, Modifier.weight(1f))
+                            }
+                        }
+                    }
+                } else if (poster != null) {
+                    // No backdrop yet: the poster fills the first screen edge to edge, cropped to
+                    // the page, with the same wash behind the words in the lower-left corner.
+                    AsyncImage(
+                        model = File(poster), contentDescription = null,
+                        contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                    )
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(
+                                0f to page.copy(alpha = 0f),
+                                0.68f to page.copy(alpha = 0f),
+                                0.78f to page.copy(alpha = 0.50f),
+                                0.86f to page.copy(alpha = 0.86f),
+                                0.94f to page.copy(alpha = 0.97f),
+                                0.99f to page,
+                                1f to page,
+                            ),
+                        ),
+                    )
+                    Column(
+                        Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                            .padding(start = contentStart + 24.mpx, end = 64.mpx, bottom = 18.mpx),
+                        verticalArrangement = Arrangement.spacedBy(8.mpx),
+                    ) {
+                        Text(
+                            title, style = stageText(30, 800), color = StageColors.Text,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 780.mpx),
+                        )
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(20.mpx),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MainActions(position, hasFiles, onPlay, onEpisodes, onEdit, playFocus, editFocus)
+                            if (overview != null) {
+                                TeaserOverview(overview, Modifier.weight(1f))
+                            }
+                        }
+                    }
+                } else {
+                    // Nothing TMDB returned as artwork: the words alone on the page colour.
+                    Column(
+                        Modifier.fillMaxSize().padding(start = contentStart + 24.mpx, end = 64.mpx, bottom = 18.mpx),
+                        verticalArrangement = Arrangement.spacedBy(8.mpx, Alignment.Bottom),
+                    ) {
+                        Text(
+                            title, style = stageText(30, 800), color = StageColors.Text,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 780.mpx),
+                        )
+                        MainActions(position, hasFiles, onPlay, onEpisodes, onEdit, playFocus, editFocus)
+                    }
+                }
+            }
+            // Below the first screen: the synopsis in full, then the facts and genres, the cast,
+            // and the file's own details. Nothing here is focusable, so the page can never open
+            // scrolled to a control instead of to the artwork.
+            Column(
+                Modifier.fillMaxWidth()
+                    .padding(start = contentStart + 24.mpx, end = 64.mpx, top = 20.mpx, bottom = 44.mpx),
+                verticalArrangement = Arrangement.spacedBy(18.mpx),
+            ) {
+                if (overview != null) {
+                    Text(overview, style = stageText(17, 500), color = StageColors.Body)
+                } else {
+                    Text(
+                        stringResource(R.string.cinema_detail_no_overview),
+                        style = stageText(17, 500), color = StageColors.Dim,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (metaLine != null || genreLine != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.mpx)) {
+                        if (metaLine != null) {
+                            Text(
+                                metaLine, style = stageText(18, 600), color = StageColors.Muted,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (genreLine != null) {
+                            Text(
+                                genreLine, style = stageText(16, 500), color = StageColors.Dim,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                if (cast.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.mpx)) {
+                        Text(
+                            stringResource(R.string.cinema_detail_cast), style = stageText(22, 800),
+                            color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(18.mpx),
+                        ) {
+                            cast.take(MAX_CAST_CARDS).forEach { member -> CastCard(member.name, member.profilePath) }
+                        }
+                    }
+                }
+                // Footnote: which server the file is on, then the file itself and what its name says
+                // about picture and sound. A show has no single film file to describe, so only the
+                // server line is shown for it.
+                Column(verticalArrangement = Arrangement.spacedBy(4.mpx)) {
+                    Text(
+                        stringResource(R.string.cinema_detail_on_server, card.serverTitle),
+                        style = stageText(15, 600), color = StageColors.Dim,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    if (card.kind == CinemaKind.MOVIE) {
+                        Text(
+                            card.primary.name, style = stageText(15, 500), color = StageColors.Dim,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        if (specLine != null) {
+                            Text(
+                                specLine, style = stageText(15, 500), color = StageColors.Dim,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+    }
+}
+
+/**
+ * The only two buttons the first screen carries: play (or carry on from where the film stopped)
+ * and "Edit metadata" — the way to rename, re-scrape or drop a hand-typed name.
+ */
+@Composable
+private fun MainActions(
+    position: Long?,
+    hasFiles: Boolean,
+    onPlay: () -> Unit,
+    onEpisodes: () -> Unit,
+    onEdit: () -> Unit,
+    playFocus: FocusRequester,
+    editFocus: FocusRequester,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(12.mpx),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StageButton(
+            text = position
+                ?.let { stringResource(R.string.cinema_detail_continue, formatTimestamp(it)) }
+                ?: stringResource(R.string.cinema_play),
+            onClick = onPlay,
+            icon = OwnTVIcon.PLAY,
+            iconFilled = true,
+            tinted = true,
+            height = 48.mpx,
+            textSize = 19,
+            liftOnFocus = false,
+            modifier = Modifier.focusRequester(playFocus),
+        )
+        // The episode picker stays up here with the other actions: a control below the first
+        // screen would be the first thing focus finds when the page opens, and the page would
+        // open scrolled down past the artwork.
+        if (hasFiles) {
+            StageButton(
+                stringResource(R.string.cinema_episodes), onEpisodes,
+                icon = OwnTVIcon.LIST, height = 48.mpx, textSize = 19,
+                liftOnFocus = false,
+            )
+        }
+        StageButton(
+            stringResource(R.string.cinema_detail_edit), onEdit,
+            icon = OwnTVIcon.PENCIL, height = 48.mpx, textSize = 19,
+            liftOnFocus = false,
+            modifier = Modifier.focusRequester(editFocus),
+        )
+    }
+}
+
+/**
+ * The dash of synopsis on the title row: two lines in the size the lower synopsis uses, a couple
+ * of steps under the buttons, and if the text runs past the second line its tail is wiped into the
+ * page with a short fade instead of an ellipsis. The full text is still waiting one screen down.
+ */
+@Composable
+private fun TeaserOverview(text: String, modifier: Modifier = Modifier) {
+    val style = stageText(17, 500)
+    val page = LocalStagePalette.current.page
+    var clipped by remember(text) { mutableStateOf(false) }
+    val lineHeight = with(LocalDensity.current) { style.fontSize.toDp() * 1.4f }
+    Box(modifier) {
+        Text(
+            text, style = style, color = StageColors.Body,
+            maxLines = TEASER_LINES, overflow = TextOverflow.Clip,
+            onTextLayout = { clipped = it.hasVisualOverflow },
+        )
+        if (clipped) {
+            Box(
+                Modifier.align(Alignment.BottomEnd)
+                    .width(TEASER_FADE)
+                    .height(lineHeight)
+                    .background(
+                        Brush.horizontalGradient(
+                            0f to page.copy(alpha = 0f),
+                            1f to page,
+                        ),
+                    ),
+            )
+        }
+    }
+}
+
+/** How many lines the first-screen synopsis shows before the page walk reveals the rest. */
+private const val TEASER_LINES = 2
+
+/** How many frames the title page asks for focus on Play before leaving the cursor where it is. */
+private const val FOCUS_RETRY_FRAMES = 8
+
+/** How wide the fade is that wipes the cut end of the second line into the page. */
+private val TEASER_FADE = 170.mpx
+
+/** How long one down/up press takes to walk half a screen of the title page. */
+private const val SCROLL_MS = 220
+
+/** How many actors the title page draws; TMDB bills dozens and the row is read left to right. */
+private const val MAX_CAST_CARDS = 16
+
+/** One actor: round portrait with the initial behind it, so a missing photo still shows a face slot. */
+@Composable
+private fun CastCard(name: String, profilePath: String?) {
+    Column(
+        Modifier.width(98.mpx),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.mpx),
+    ) {
+        Box(
+            Modifier.size(78.mpx).clip(CircleShape).background(StageColors.Ink.copy(alpha = 0.08f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                name.take(1), style = stageText(26, 700), color = StageColors.Muted,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            if (!profilePath.isNullOrBlank()) {
+                AsyncImage(
+                    model = MetadataImages.profile(profilePath, "w185"),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        Text(
+            name, style = stageText(14, 600), color = StageColors.Muted,
+            textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun runtimeText(minutes: Int): String =
+    if (minutes >= 60) stringResource(R.string.cinema_detail_runtime_hm, minutes / 60, minutes % 60)
+    else stringResource(R.string.cinema_detail_runtime_m, minutes)
+
+/**
+ * ☰ "Edit metadata" on a title page: name the card by hand, ask the sources about it again, or drop
+ * the hand-typed name. These were the long press's whole menu; on a page of their own they no longer
+ * compete with the one action a poster is for.
+ */
+@Composable
+private fun CinemaEditMenu(
+    card: CinemaCard,
+    art: CinemaArt?,
     onRename: () -> Unit,
     onRefreshMetadata: () -> Unit,
+    onMatchTitle: () -> Unit,
     onRestoreName: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -507,8 +1118,8 @@ private fun CinemaCardMenu(
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { first.requestFocus() } }
     StagePopup(
         onDismiss = onDismiss,
-        title = art?.displayTitle ?: card.title,
-        eyebrow = card.serverTitle,
+        title = stringResource(R.string.cinema_detail_edit),
+        eyebrow = art?.displayTitle ?: card.title,
         body = listOfNotNull(
             (art?.year ?: card.year)?.toString(),
             art?.source?.let { sourceLabel(it) },
@@ -516,15 +1127,10 @@ private fun CinemaCardMenu(
         width = 760.mpx,
     ) {
         StagePopupOption(
-            title = stringResource(if (card.kind == CinemaKind.MOVIE) R.string.cinema_play else R.string.cinema_episodes),
-            onClick = onPlay,
-            modifier = Modifier.focusRequester(first),
-            leading = { StagePopupIcon(OwnTVIcon.PLAY) },
-        )
-        StagePopupOption(
             title = stringResource(R.string.cinema_menu_rename),
             subtitle = stringResource(R.string.cinema_menu_rename_desc),
             onClick = onRename,
+            modifier = Modifier.focusRequester(first),
             leading = { StagePopupIcon(OwnTVIcon.PENCIL) },
         )
         StagePopupOption(
@@ -533,6 +1139,12 @@ private fun CinemaCardMenu(
             onClick = onRefreshMetadata,
             leading = { StagePopupIcon(OwnTVIcon.REFRESH) },
         )
+        StagePopupOption(
+            title = stringResource(R.string.cinema_menu_match),
+            subtitle = stringResource(R.string.cinema_menu_match_desc),
+            onClick = onMatchTitle,
+            leading = { StagePopupIcon(OwnTVIcon.SEARCH) },
+        )
         // Only while there is something to drop: an absent row says the name is the source's own.
         if (art?.customTitle != null) {
             StagePopupOption(
@@ -540,6 +1152,25 @@ private fun CinemaCardMenu(
                 onClick = onRestoreName,
                 leading = { StagePopupIcon(OwnTVIcon.CLOSE) },
             )
+        }
+    }
+}
+
+/** One candidate's poster in the match list: tiny, cropped, with a film icon when TMDB has none. */
+@Composable
+private fun MatchPoster(path: String?) {
+    Box(
+        Modifier.width(46.mpx).height(69.mpx).clip(RoundedCornerShape(7.mpx)).background(StageColors.Ink.copy(alpha = 0.08f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        val url = MetadataImages.poster(path, "w185")
+        if (url != null) {
+            AsyncImage(
+                model = url, contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            OwnTVIcon(OwnTVIcon.MOVIES, StageColors.Dim, Modifier.size(22.mpx))
         }
     }
 }
