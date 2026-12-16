@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import tv.own.owntv.R
+import tv.own.owntv.core.player.TrackLanguages
 import tv.own.owntv.player.TrackLabelKind
 import tv.own.owntv.player.TrackOption
 import java.util.Locale
@@ -20,7 +21,7 @@ fun TrackOption.displayLabel(): String {
     val language = lang
         ?.takeIf { it.isNotBlank() && !it.equals("und", ignoreCase = true) }
         ?.let { code ->
-            runCatching { Locale.forLanguageTag(code).getDisplayLanguage(locale) }
+            runCatching { TrackLanguages.displayName(code, locale) }
                 .getOrNull()
                 ?.takeIf { it.isNotBlank() }
                 ?: code.uppercase(locale)
@@ -32,6 +33,28 @@ fun TrackOption.displayLabel(): String {
     // External subs already carry their source in the raw label's `OS_`/`LOCAL_` prefix (see
     // SubtitleTrackLabel), so appending a source word here would state it twice on every row.
     return raw ?: language ?: fallback
+}
+
+/**
+ * Labels for a whole track dialog: rows whose label repeats (several subtitle tracks in one
+ * language, e.g. four Chinese PGS tracks read from a disc's clip info) are numbered so they stay
+ * distinguishable; a label that occurs once is left exactly as [displayLabel].
+ */
+@Composable
+fun trackOptionLabels(tracks: List<TrackOption>): List<String> {
+    val labels = tracks.map { it.displayLabel() }
+    val totals = labels.groupingBy { it }.eachCount()
+    val seen = HashMap<String, Int>()
+    val resources = LocalResources.current
+    return labels.map { label ->
+        if ((totals[label] ?: 0) <= 1) {
+            label
+        } else {
+            val index = (seen[label] ?: 0) + 1
+            seen[label] = index
+            resources.getString(R.string.player_track_numbered, label, index)
+        }
+    }
 }
 
 private fun TrackOption.displayNumber(): Int = (typeIndex.takeIf { it >= 0 } ?: mpvId) + 1

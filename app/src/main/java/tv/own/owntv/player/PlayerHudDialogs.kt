@@ -90,6 +90,7 @@ internal fun TrackDialog(
     // else the "Off" row if nothing's selected, else the first track. The requestFocus must run from
     // INSIDE the target row (below) — a top-level LaunchedEffect fires before the LazyColumn has composed
     // that row, so requestFocus would throw "not initialized" and focus would fall back to the first item.
+    val labels = tv.own.owntv.ui.components.trackOptionLabels(tracks)
     val selectedIndex = tracks.indexOfFirst { it.selected }
     val focusOff = onOff != null && selectedIndex < 0
     // Safety net: the per-row one-shot requestFocus below can fire while the dialog window is still
@@ -126,7 +127,7 @@ internal fun TrackDialog(
             OptionRow(
                 // Image-based subs (PGS/VOBSUB/DVB) play via the ExoPlayer handoff on VOD — mark them so
                 // it's clear they're a different kind of track, but they're fully selectable.
-                label = if (!track.image) track.displayLabel() else stringResource(R.string.player_image_track, track.displayLabel()),
+                label = if (!track.image) labels[index] else stringResource(R.string.player_image_track, labels[index]),
                 selected = track.selected,
                 modifier = if (focusThis) Modifier.focusRequester(focus) else Modifier,
                 onClick = { onSelect(track) },

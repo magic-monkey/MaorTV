@@ -1622,10 +1622,12 @@ fun OwnTVShell(
                                 filesLastPlayed = file.location
                                 openFullscreen(MainSection.FILES)
                                 liveVm.stopPreview()
-                                player.playLocalFiles(context, listing, entries, file, position, profile)
-                                if (file.kind == tv.own.owntv.core.files.LocalFileKind.AUDIO) {
-                                    player.enterAudioOnly()
-                                    playerMode = PlayerMode.AUDIO_HUD
+                                scope.launch {
+                                    player.playLocalFiles(context, listing, entries, file, position, profile)
+                                    if (file.kind == tv.own.owntv.core.files.LocalFileKind.AUDIO) {
+                                        player.enterAudioOnly()
+                                        playerMode = PlayerMode.AUDIO_HUD
+                                    }
                                 }
                             },
                         )

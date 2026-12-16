@@ -378,11 +378,26 @@ internal fun CtrlButton(
                 // Collapsed, the count sits on the icon's corner; expanded it moves inline after the
                 // label instead, where it no longer covers a third of the glyph.
                 if (badge != null && !focused) {
+                    // A pill, not a fixed 15 dp circle: the count can be two digits (a remux with 23
+                    // subtitle tracks) and used to be clipped by the circle's edge.
                     Box(
-                        Modifier.align(Alignment.TopEnd).size(15.dp).clip(CircleShape).background(hudAccent),
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .heightIn(min = 16.dp)
+                            .widthIn(min = 16.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(hudAccent)
+                            .padding(horizontal = 4.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(stringResource(R.string.common_number_grouped, badge), style = tv.own.owntv.ui.theme.stageText(20, 500), color = hudOnAccent, fontWeight = FontWeight.Bold)
+                        Text(
+                            stringResource(R.string.common_number_grouped, badge),
+                            style = tv.own.owntv.ui.theme.stageText(10, 600),
+                            color = hudOnAccent,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                     }
                 }
             }

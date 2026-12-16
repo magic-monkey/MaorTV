@@ -13,8 +13,11 @@ class CinemaViewModel(private val repository: CinemaRepository) : ViewModel() {
     val state = repository.state
     val servers = repository.servers
 
-    /** [force] asks about every card without a poster now, instead of waiting out the retry window. */
+    /** Rescans the saved servers for new films; runs automatically on entry and on a timer. */
     fun refresh(force: Boolean = false) = repository.refresh(force)
+
+    /** Re-fetches every card's metadata in the background; does not scan the servers. */
+    fun refreshMetadata() = repository.refreshMetadata()
 
     fun rescrape(id: String) = repository.rescrape(id)
 

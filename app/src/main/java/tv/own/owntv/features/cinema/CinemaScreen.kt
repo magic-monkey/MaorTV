@@ -305,7 +305,7 @@ fun CinemaScreen(
                     sort = sort,
                     onSort = { sortOpen = true },
                     sortFocus = sortButton,
-                    onRefresh = { vm.refresh(force = true) },
+                    onRefresh = { vm.refreshMetadata() },
                     onAddServer = onAddServer,
                 )
             }
@@ -583,8 +583,7 @@ private fun CinemaHeader(
             horizontalArrangement = Arrangement.spacedBy(18.mpx),
             modifier = Modifier.padding(top = 12.mpx),
         ) {
-            // Refresh is the user asking for it, so it also re-asks every card that has no poster
-            // instead of waiting out core's retry hour; the automatic scan on entry still respects it.
+            // Refreshes metadata only; servers are re-read in the background on entry and on a timer.
             StageButton(stringResource(R.string.cinema_refresh), onRefresh, icon = OwnTVIcon.REFRESH, height = 56.mpx, textSize = 20)
             StageButton(stringResource(R.string.cinema_add_server), onAddServer, icon = OwnTVIcon.ADD, height = 56.mpx, textSize = 20)
             if (status != null) {
@@ -686,10 +685,12 @@ private fun CinemaDetail(
     val page = LocalStagePalette.current.page
     val accent = stageAccent
     val title = art?.displayTitle ?: card.title
-    // Wide backdrop first; without one the poster fills the screen edge to edge the same way. A path
-    // whose file is missing counts as absent, so a broken download can never leave a blank page.
+    // Wide backdrop first; without one the large original-size poster fills the screen edge to edge
+    // the same way — the wall's w500 poster would be blown up 2–3× there. A path whose file is
+    // missing counts as absent, so a broken download can never leave a blank page.
     val backdrop = art?.backdropPath?.takeIf { it.isNotBlank() && File(it).isFile }
-    val poster = art?.posterPath?.takeIf { it.isNotBlank() && File(it).isFile }
+    val poster = art?.posterLargePath?.takeIf { it.isNotBlank() && File(it).isFile }
+        ?: art?.posterPath?.takeIf { it.isNotBlank() && File(it).isFile }
     val position = saved?.positionMs?.takeIf { it >= 10_000 }
     val runtime = art?.runtimeMinutes?.takeIf { it > 0 }
     val year = art?.year ?: card.year
