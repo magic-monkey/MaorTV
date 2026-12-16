@@ -7,6 +7,22 @@
 > Issue numbers that are part of a title are fine; explanatory parentheticals are not. The detail —
 > what, why, files and verification — belongs in the commit message, never here.
 
+## v1.3.1 — 2026-12-16
+
+### ✨ New features
+- **影视元数据后台补全**：评分、类型、片长、演职员在后台逐步补齐，不必逐部打开详情页
+- **详情页背景图与大图海报取原图**：没有背景图时用原图海报满屏铺满
+- **影视列表每 30 分钟自动扫描**：服务器新增的影片自动出现在海报墙
+- **「刷新」只更新元数据**：重新刮削期间海报墙保持显示，不再清空
+- **字幕菜单显示语言**：有语言标签的字幕显示语言名，蓝光原盘读取盘内信息识别字幕语言
+- **多条同语言字幕自动编号**：同语言的几条字幕依次显示 中文 1、中文 2…
+- **TrueHD 音频开启图像字幕或回退 ExoPlayer 也能出声**：设备缺少音频解码器时使用内置 FFmpeg 音频解码
+
+### 🔧 Fixes
+- **切换图像字幕（PGS）时报“音频格式不支持”**：内置 FFmpeg 音频解码兜底
+- **蓝光原盘类影片播放时应用闪退**：mpv 重置后排队任务不再访问已销毁的实例
+- **控制栏角标两位数被裁切**：角标改为自适应胶囊，完整显示 23 等数字
+
 ## v1.3 — 2026-12-15
 
 ### ✨ New features
