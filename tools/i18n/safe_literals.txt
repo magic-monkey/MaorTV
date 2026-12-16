@@ -110,6 +110,7 @@
 1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaScreen.kt	tmdb
 2	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaScreen.kt	w185
 4	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaScreen.kt	·
+1	technical	app/src/main/java/tv/own/owntv/features/cinema/CinemaShelfDetail.kt	season:${season.key}
 1	empty	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsScreen.kt	\0
 1	assertion	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsViewModel.kt	EPISODE not applicable
 2	assertion	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsViewModel.kt	EPISODE not applicable to category items

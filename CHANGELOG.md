@@ -7,6 +7,14 @@
 > Issue numbers that are part of a title are fine; explanatory parentheticals are not. The detail —
 > what, why, files and verification — belongs in the commit message, never here.
 
+## v1.4 — 2026-12-16
+
+### ✨ New features
+- **系列电影合并一张海报卡**：同系列多部影片在海报墙合并展示，点进后按系列逐部展开
+- **多季电视剧合并一张海报卡**：同剧多季及分散在多个文件夹的剧集合并展示，点进后按季展示
+- **二级海报墙**：系列电影与多季剧的系列海报、季海报、季名和集数集中显示
+- **影视库只导入可播放的视频格式**：蓝光原盘（BDMV/VIDEO_TS）文件夹与不支持的视频格式不再加入媒体库
+
 ## v1.3.5 — 2026-12-16
 
 ### ✨ New features

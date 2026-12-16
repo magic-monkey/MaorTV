@@ -72,7 +72,12 @@ import tv.own.owntv.core.cinema.CinemaArt
 import tv.own.owntv.core.cinema.CinemaCard
 import tv.own.owntv.core.cinema.CinemaFile
 import tv.own.owntv.core.cinema.CinemaKind
+import tv.own.owntv.core.cinema.CinemaSeason
+import tv.own.owntv.core.cinema.CinemaSeasons
 import tv.own.owntv.core.cinema.CinemaState
+import tv.own.owntv.core.cinema.CinemaWall
+import tv.own.owntv.core.cinema.CinemaWallItem
+import tv.own.owntv.core.cinema.CinemaWallKind
 import tv.own.owntv.core.files.LocalFile
 import tv.own.owntv.core.files.LocalFileKind
 import tv.own.owntv.core.files.LocalFileProgress
@@ -139,7 +144,10 @@ fun CinemaScreen(
     val resumeMode by settings.resumeMode.collectAsStateWithLifecycle(SettingsRepository.ResumeMode.ASK)
     val progressFlow = remember(profileId) { profileId?.let(progressStore::observe) ?: flowOf(emptyMap()) }
     val progress by progressFlow.collectAsStateWithLifecycle(emptyMap())
-    var episodesOf by remember { mutableStateOf<CinemaCard?>(null) }
+    var episodesOf by remember { mutableStateOf<EpisodePick?>(null) }
+    // A merged card (a film series, or a show with more than one season) opens its second-level
+    // poster wall instead of a single title page.
+    var shelfOf by remember { mutableStateOf<CinemaWallItem?>(null) }
     // Films and shows are two libraries of their own: the wall shows one of them at a time.
     var series by remember { mutableStateOf(false) }
     var sort by remember { mutableStateOf(CinemaSort.ADDED) }
@@ -157,12 +165,16 @@ fun CinemaScreen(
     // single requester can only ever point at the first.
     val cardFocus = remember { HashMap<String, FocusRequester>() }
     val collator = remember { java.text.Collator.getInstance().apply { strength = java.text.Collator.PRIMARY } }
-    val movies = remember(state.cards) { state.cards.filter { it.kind == CinemaKind.MOVIE } }
-    val shows = remember(state.cards) { state.cards.filter { it.kind == CinemaKind.SERIES } }
+    // The wall folds films sharing a TMDB collection into one series card. Shows are already
+    // single cards (CinemaLibrary merges a show's split season folders); a multi-season show is
+    // still one wall card and opens its season wall from its title page.
+    val wall = remember(state.cards, state.art) { CinemaWall.build(state.cards, state.art) }
+    val movies = remember(wall) { wall.filter { it.kind != CinemaWallKind.SERIES } }
+    val shows = remember(wall) { wall.filter { it.kind == CinemaWallKind.SERIES } }
     val cards = remember(series, movies, shows, sort, collator) {
         (if (series) shows else movies).sortedWith(
             when (sort) {
-                CinemaSort.ADDED -> compareByDescending<CinemaCard> { it.addedAt }
+                CinemaSort.ADDED -> compareByDescending<CinemaWallItem> { it.addedAt }
                     .thenComparator { a, b -> collator.compare(a.title, b.title) }
                 CinemaSort.NAME -> Comparator { a, b -> collator.compare(a.title, b.title) }
             },
@@ -175,6 +187,9 @@ fun CinemaScreen(
     // hands the cursor back to.
     val detailPlay = remember { FocusRequester() }
     val detailEdit = remember { FocusRequester() }
+    val shelfEditFocus = remember { FocusRequester() }
+    val shelfChildFocus = remember { HashMap<String, FocusRequester>() }
+    fun shelfRequester(key: String): FocusRequester = shelfChildFocus.getOrPut(key) { FocusRequester() }
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -200,9 +215,30 @@ fun CinemaScreen(
     // to keep picking, and ▶ goes into the wall through [onEntryHook].
     LaunchedEffect(restoreFocus, empty) {
         if (!restoreFocus) return@LaunchedEffect
-        // A title page is still open over the wall: its own play control holds the cursor, and
-        // pulling focus down to the grid would put it behind the page.
+        // A title page or second-level wall is still open over the wall: its own controls hold
+        // the cursor, and pulling focus down to the grid would put it behind the page. A shelf has
+        // no single play control to hold it, so put the cursor back on its first poster.
         if (detailOf != null) { onRestored(); return@LaunchedEffect }
+        shelfOf?.let { shelf ->
+            val key = if (shelf.kind == CinemaWallKind.SERIES) {
+                val card = shelf.primary
+                CinemaSeasons.seasons(card, state.art[card.id]).firstOrNull()?.let { cinemaSeasonKey(it) }
+            } else {
+                shelf.cards.firstOrNull()?.id
+            }
+            if (key != null) {
+                val requester = shelfRequester(key)
+                repeat(FOCUS_RETRY_FRAMES) {
+                    withFrameNanos { }
+                    if (runCatching { requester.requestFocus() }.getOrDefault(false)) {
+                        onRestored()
+                        return@LaunchedEffect
+                    }
+                }
+            }
+            onRestored()
+            return@LaunchedEffect
+        }
         withFrameNanos { }
         runCatching { if (empty) addServer.requestFocus() else firstCard.requestFocus() }
         onRestored()
@@ -235,6 +271,26 @@ fun CinemaScreen(
                 withFrameNanos { }
                 if (runCatching { target.requestFocus() }.getOrDefault(false)) return@launch
             }
+        }
+    }
+
+    // Where a popup opened from "Edit metadata" hands the cursor back to: the title page (the film
+    // or the single-season show), the second-level wall (a show's own edit button), or the wall card.
+    fun restoreEditFocus() {
+        when {
+            detailOf != null -> focusLater(detailEdit)
+            shelfOf != null -> focusLater(shelfEditFocus)
+            else -> detailOf?.let { focusCard(it.id) }
+        }
+    }
+
+    fun openWallItem(item: CinemaWallItem) {
+        val card = item.primary
+        when {
+            item.kind == CinemaWallKind.COLLECTION -> shelfOf = item
+            item.kind == CinemaWallKind.SERIES &&
+                CinemaSeasons.seasons(card, state.art[card.id]).size > 1 -> shelfOf = item
+            else -> detailOf = card
         }
     }
 
@@ -317,23 +373,42 @@ fun CinemaScreen(
                     )
                 }
             }
-            items(cards, key = { it.id }) { card ->
-                val requester = remember(card.id) { FocusRequester() }
-                androidx.compose.runtime.SideEffect { cardFocus[card.id] = requester }
-                CinemaPosterCard(
-                    card = card,
-                    art = state.art[card.id],
-                    onOpen = { detailOf = card },
-                    progress = watchedFraction(card),
-                    modifier = Modifier.focusRequester(if (card.id == cards.firstOrNull()?.id) firstCard else requester),
+            items(cards, key = { it.id }) { item ->
+                val requester = remember(item.id) { FocusRequester() }
+                androidx.compose.runtime.SideEffect { cardFocus[item.id] = requester }
+                CinemaWallPosterCard(
+                    item = item,
+                    onOpen = { openWallItem(item) },
+                    progress = if (item.kind == CinemaWallKind.MOVIE) watchedFraction(item.primary) else null,
+                    modifier = Modifier.focusRequester(if (item.id == cards.firstOrNull()?.id) firstCard else requester),
                 )
             }
         }
     }
 
+    // The second-level wall, laid over the first one: a film series lists its films, a show with
+    // several seasons lists its seasons. A film it opens puts its title page above it.
+    shelfOf?.let { shelf ->
+        CinemaShelfDetail(
+            shelf = shelf,
+            art = state.art,
+            contentStart = contentStart,
+            requesterFor = { key -> shelfRequester(key) },
+            editFocus = shelfEditFocus,
+            progressOf = { movie -> watchedFraction(movie) },
+            onOpenMovie = { movie -> detailOf = movie },
+            onOpenSeason = { seriesCard, season ->
+                episodesOf = EpisodePick(seriesCard, season.files, season)
+            },
+            onEditShow = { editOf = shelf.primary },
+            onBack = { shelfOf = null; focusCard(shelf.id) },
+        )
+    }
+
     // The title page, laid over the wall. A long press is no longer the way in: OK opens this page,
     // and everything the old menu did lives here, one step from the film it belongs to.
     detailOf?.let { card ->
+        val fromShelf = shelfOf != null
         CinemaDetail(
             card = card,
             art = state.art[card.id],
@@ -343,9 +418,12 @@ fun CinemaScreen(
             editFocus = detailEdit,
             onNeedDetails = { vm.loadDetails(card.id) },
             onPlay = { play(card, card.primary) },
-            onEpisodes = { episodesOf = card },
+            onEpisodes = { episodesOf = EpisodePick(card, card.files, null) },
             onEdit = { editOf = card },
-            onBack = { detailOf = null; focusCard(card.id) },
+            onBack = {
+                detailOf = null
+                if (fromShelf) focusLater(shelfRequester(card.id)) else focusCard(card.id)
+            },
         )
     }
     }
@@ -387,14 +465,14 @@ fun CinemaScreen(
             card = card,
             art = state.art[card.id],
             onRename = { editOf = null; renameOf = card },
-            onRefreshMetadata = { editOf = null; vm.rescrape(card.id); focusLater(detailEdit) },
+            onRefreshMetadata = { editOf = null; vm.rescrape(card.id); restoreEditFocus() },
             onMatchTitle = {
                 editOf = null
                 matchOf = card
                 vm.searchMatches(card.id)
             },
-            onRestoreName = { editOf = null; vm.rename(card.id, null); focusLater(detailEdit) },
-            onDismiss = { editOf = null; focusLater(detailEdit) },
+            onRestoreName = { editOf = null; vm.rename(card.id, null); restoreEditFocus() },
+            onDismiss = { editOf = null; restoreEditFocus() },
         )
     }
 
@@ -414,13 +492,13 @@ fun CinemaScreen(
                 runCatching { first.requestFocus() }
             }
         }
-        fun closeMatch(returnTo: FocusRequester) {
+        fun closeMatch() {
             matchOf = null
             vm.clearMatches(card.id)
-            focusLater(returnTo)
+            restoreEditFocus()
         }
         StagePopup(
-            onDismiss = { closeMatch(detailEdit) },
+            onDismiss = { closeMatch() },
             title = stringResource(R.string.cinema_match_title),
             eyebrow = art?.displayTitle ?: card.title,
             body = when {
@@ -460,7 +538,7 @@ fun CinemaScreen(
                         matchOf = null
                         vm.clearMatches(card.id)
                         vm.pickMatch(card.id, hit)
-                        focusLater(detailPlay)
+                        if (detailOf != null) focusLater(detailPlay) else restoreEditFocus()
                     },
                     modifier = if (index == 0) Modifier.focusRequester(first) else Modifier,
                     leading = { MatchPoster(hit.posterPath) },
@@ -477,19 +555,29 @@ fun CinemaScreen(
             label = stringResource(R.string.cinema_rename_label),
             hint = stringResource(R.string.cinema_rename_hint),
             confirmLabel = stringResource(R.string.common_save),
-            onConfirm = { vm.rename(card.id, it); renameOf = null; if (detailOf != null) runCatching { detailEdit.requestFocus() } else focusCard(card.id) },
-            onDismiss = { renameOf = null; if (detailOf != null) runCatching { detailEdit.requestFocus() } else focusCard(card.id) },
+            onConfirm = { vm.rename(card.id, it); renameOf = null; restoreEditFocus() },
+            onDismiss = { renameOf = null; restoreEditFocus() },
         )
     }
 
-    episodesOf?.let { card ->
-        val firstEpisode = remember(card.id) { FocusRequester() }
+    episodesOf?.let { pick ->
+        val card = pick.card
+        val season = pick.season
+        val seasonName = season?.let { cinemaSeasonTitle(it) }
+        val firstEpisode = remember(card.id, season?.key) { FocusRequester() }
         StagePopup(
-            onDismiss = { episodesOf = null; runCatching { detailPlay.requestFocus() } },
-            title = card.title,
-            eyebrow = stringResource(R.string.cinema_episodes),
+            onDismiss = {
+                episodesOf = null
+                when {
+                    shelfOf != null && season != null -> focusLater(shelfRequester(cinemaSeasonKey(season)))
+                    detailOf != null -> focusLater(detailPlay)
+                    else -> focusCard(card.id)
+                }
+            },
+            title = seasonName ?: card.title,
+            eyebrow = if (season != null) card.title else stringResource(R.string.cinema_episodes),
         ) {
-            card.files.forEachIndexed { index, file ->
+            pick.files.forEachIndexed { index, file ->
                 // How far an episode got, right where it is picked — the list has the room, and a
                 // show's own card cannot carry a bar per episode.
                 val position = savedRow(card, file)?.positionMs?.takeIf { it >= 10_000 }
@@ -517,6 +605,9 @@ fun CinemaScreen(
 
 private val POSTER_WIDTH = 200.mpx
 private val POSTER_HEIGHT = 300.mpx
+
+/** An open episode picker: a show's whole list, or one season's episodes from the second-level wall. */
+private data class EpisodePick(val card: CinemaCard, val files: List<CinemaFile>, val season: CinemaSeason?)
 
 /** The wall's order. Recently added first is the default — see [CinemaScreen]. */
 private enum class CinemaSort(val labelRes: Int) {
@@ -618,7 +709,43 @@ private fun CinemaEmpty(hasServers: Boolean, onAddServer: () -> Unit, addFocus: 
 }
 
 @Composable
-private fun CinemaPosterCard(
+private fun CinemaWallPosterCard(
+    item: CinemaWallItem,
+    onOpen: () -> Unit,
+    /** How far the film got, for the bar along its artwork — null when nothing is saved. */
+    progress: Float? = null,
+    modifier: Modifier = Modifier,
+) {
+    // The name the user typed wins over the source's, which wins over the file's own.
+    val art = item.art
+    val title = art?.displayTitle ?: item.title
+    val year = (art?.year ?: item.year)?.toString()
+    val source = art?.source?.let { sourceLabel(it) }
+    val count = if (item.kind == CinemaWallKind.COLLECTION) item.cards.size else null
+    val line = when {
+        count != null && year != null -> stringResource(
+            R.string.cinema_card_line, year, stringResource(R.string.cinema_collection_count, count),
+        )
+        count != null -> stringResource(R.string.cinema_collection_count, count)
+        year != null && source != null -> stringResource(R.string.cinema_card_line, year, source)
+        else -> year ?: source
+    }
+    StagePoster(
+        title = title,
+        onClick = onOpen,
+        width = POSTER_WIDTH,
+        height = POSTER_HEIGHT,
+        modifier = modifier,
+        rating = art?.rating,
+        line = line?.takeIf { it.isNotBlank() },
+        progress = progress,
+    ) {
+        CinemaPosterArt(title, art)
+    }
+}
+
+@Composable
+internal fun CinemaPosterCard(
     card: CinemaCard,
     art: CinemaArt?,
     onOpen: () -> Unit,
@@ -626,7 +753,6 @@ private fun CinemaPosterCard(
     progress: Float? = null,
     modifier: Modifier = Modifier,
 ) {
-    // The name the user typed wins over the source's, which wins over the file's own.
     val title = art?.displayTitle ?: card.title
     val year = (art?.year ?: card.year)?.toString()
     val source = art?.source?.let { sourceLabel(it) }
@@ -644,7 +770,7 @@ private fun CinemaPosterCard(
         line = line?.takeIf { it.isNotBlank() },
         progress = progress,
     ) {
-        CinemaPosterArt(card, art)
+        CinemaPosterArt(card.title, art)
     }
 }
 
@@ -1177,7 +1303,7 @@ private fun MatchPoster(path: String?) {
 }
 
 @Composable
-private fun CinemaPosterArt(card: CinemaCard, art: CinemaArt?) {
+private fun CinemaPosterArt(title: String, art: CinemaArt?) {
     Box(
         Modifier.fillMaxSize().background(StageColors.Ink.copy(alpha = 0.06f)),
         contentAlignment = Alignment.Center,
@@ -1191,7 +1317,7 @@ private fun CinemaPosterArt(card: CinemaCard, art: CinemaArt?) {
             )
         } else {
             Text(
-                card.title, style = stageText(20, 700), color = StageColors.Dim, textAlign = TextAlign.Center,
+                title, style = stageText(20, 700), color = StageColors.Dim, textAlign = TextAlign.Center,
                 maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(18.mpx),
             )
         }
