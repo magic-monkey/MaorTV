@@ -7,7 +7,7 @@
 > Issue numbers that are part of a title are fine; explanatory parentheticals are not. The detail —
 > what, why, files and verification — belongs in the commit message, never here.
 
-## v1.3.1 — 2026-12-16
+## v1.3.5 — 2026-12-16
 
 ### ✨ New features
 - **影视元数据后台补全**：评分、类型、片长、演职员在后台逐步补齐，不必逐部打开详情页
