@@ -7,6 +7,11 @@
 > Issue numbers that are part of a title are fine; explanatory parentheticals are not. The detail —
 > what, why, files and verification — belongs in the commit message, never here.
 
+## v1.4.2 — 2026-12-16
+
+### 🔧 Fixes
+- **启动图标 M 字标居中**：M 以圆角方形底盘为中心对齐
+
 ## v1.4.1 — 2026-12-16
 
 ### 🔧 Fixes

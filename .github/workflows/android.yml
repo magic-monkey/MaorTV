@@ -32,7 +32,7 @@ concurrency:
 
 env:
   # Pinned core commit this fork builds against. Bump deliberately, never to "main".
-  CORE_SHA: 4063c9287afec7098dbbe6df36441df8e61db58e
+  CORE_SHA: cc018550ea7416c2fe81ad0a529617b4be736c85
 
 jobs:
   # A "Pin core x.y.z" pull request opened by core's bump-consumers workflow changes exactly two
