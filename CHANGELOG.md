@@ -7,6 +7,11 @@
 > Issue numbers that are part of a title are fine; explanatory parentheticals are not. The detail —
 > what, why, files and verification — belongs in the commit message, never here.
 
+## v1.4.3 — 2026-12-16
+
+### 🔧 Fixes
+- **更新提示居中显示**：自动检查更新的提示改为页面中心弹窗，背景框改用与其它弹窗一致的毛玻璃
+
 ## v1.4.2 — 2026-12-16
 
 ### 🔧 Fixes

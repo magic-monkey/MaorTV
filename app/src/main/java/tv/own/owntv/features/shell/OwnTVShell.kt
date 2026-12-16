@@ -2461,7 +2461,7 @@ fun OwnTVShell(
             }
             UpdateDialog(onDismiss = dismissChangelog, checkOnOpen = false)
         } else if (showStartupToast && selectedSection != MainSection.SETTINGS && playerMode == PlayerMode.NONE) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 UpdateStatusToast(
                     onDone = { showStartupToast = false; updateManager.reset() },
                     onViewChangelog = { showChangelog = true },
