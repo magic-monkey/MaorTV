@@ -21,11 +21,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.koin.compose.koinInject
 import tv.own.owntv.R
 import tv.own.owntv.core.brand.AppIcon
 import tv.own.owntv.core.brand.AppIconSwitcher
-import tv.own.owntv.core.settings.SettingsRepository
 import tv.own.owntv.ui.theme.stageAccent
 
 /**
@@ -38,43 +36,25 @@ fun rememberAppliedIcon(): AppIcon {
     return remember(context) { AppIconSwitcher.applied(context) }
 }
 
-/** Settings › Accent-colored logo: the play triangle of every in-app logo in the accent (default on). */
-@Composable
-private fun accentTriangle(): Color? {
-    val settings: SettingsRepository = koinInject()
-    val on by settings.brandAccentTriangle.collectAsStateWithLifecycle(initialValue = true)
-    return if (on) stageAccent.accent else null
-}
-
 /**
- * The icon's flat mark: the M monogram with its play badge, drawn by `tools/brand/make_inapp_brand.py`
- * per colour. 32 dp and below takes the small drawing, whose stroke is thicker. The badge's gap is a
- * real cut-out (clip-path in the vector), so the mark sits on any card colour or artwork.
- *
- * With Accent-colored logo on, the badge's triangle is drawn again in the accent on top of the themed
- * one ([R.drawable.owntv_mark_tri]); [followAccent] false draws the icon as the launcher shows it (the
- * icon pickers).
+ * The MaorTV M mark drawn from the new v10 gradient artwork (`maortv_mark`): the main M glyph
+ * alone on its dark tile, without the inner "Maor" lettering, so it stays legible at sidebar and
+ * picker sizes. [followAccent] is kept for callers from the old themed badge mark and is unused.
  */
 @Composable
 fun BrandMark(icon: AppIcon, size: Dp, modifier: Modifier = Modifier, followAccent: Boolean = true) {
-    val small = size <= 32.dp
-    val accent = accentTriangle().takeIf { followAccent }
-    Box(modifier.size(size)) {
-        Image(painterResource(if (small) icon.markSmall else icon.mark), contentDescription = null, modifier = Modifier.fillMaxSize())
-        if (accent != null) {
-            Image(
-                painterResource(if (small) R.drawable.owntv_mark_tri_small else R.drawable.owntv_mark_tri),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                colorFilter = ColorFilter.tint(accent),
-            )
-        }
-    }
+    // The new MaorTV mark carries its own gradient tile; the old accent-triangle overlay is retired.
+    if (followAccent) Unit
+    Image(
+        painterResource(icon.mark),
+        contentDescription = null,
+        modifier = modifier.size(size),
+    )
 }
 
 /**
- * The wordmark: "My" in cream, "TV" in [tv] (the accent), drawn from core's two vectors at [width].
- * Both share one viewport, so the height follows the drawing's own aspect ([WordmarkAspect]).
+ * The wordmark: "Maor" in cream, "TV" in [tv] (the accent), drawn from core's two vectors at
+ * [width]. Both share one viewport, so the height follows the drawing's own aspect.
  */
 @Composable
 fun Wordmark(width: Dp, modifier: Modifier = Modifier, tv: Color = stageAccent.accent, my: Color = WordmarkCream) {
@@ -85,10 +65,10 @@ fun Wordmark(width: Dp, modifier: Modifier = Modifier, tv: Color = stageAccent.a
 }
 
 /**
- * Height / width of the wordmark: "My" and "TV" are drawn on one 627.42 × 230.564 viewport (cap height
- * 178, the descender of "y" included). Constant so the lockup cannot drift from the artwork.
+ * Height / width of the wordmark: "Maor" and "TV" are drawn on one 960.236 × 180.028 viewport
+ * (Poppins Bold, cap height 178). Constant so the lockup cannot drift from the artwork.
  */
-private const val WordmarkAspect = 230.564f / 627.42f
+private const val WordmarkAspect = 180.028f / 960.236f
 
 val WordmarkCream = Color(0xFFFFF6EE)
 
@@ -109,7 +89,7 @@ fun BrandLockup(
     val icon = rememberAppliedIcon()
     val parts = @Composable {
         BrandMark(icon, markSize.dp)
-        // On a light theme "My" takes the text colour; the cream is for dark surfaces.
+        // On a light theme "Maor" takes the text colour; the cream is for dark surfaces.
         Wordmark((markSize * WordmarkRatio).dp, my = if (tv.own.owntv.ui.theme.LocalStagePalette.current.isLight) tv.own.owntv.ui.theme.StageColors.Text else WordmarkCream)
     }
     if (stacked) {
@@ -127,5 +107,5 @@ fun BrandLockup(
     }
 }
 
-/** Wordmark width per unit of mark width: 1.60 keeps the cap at ~0.45 × the mark, both places. */
-private const val WordmarkRatio = 1.60f
+/** Wordmark width per unit of mark width: 2.43 keeps the cap at ~0.45 × the mark for "MaorTV". */
+private const val WordmarkRatio = 2.43f

@@ -1,4 +1,4 @@
-# OwnTV — Changelog
+# MaorTV — Changelog
 
 > Release notes: two parts per version — New features (by name) and Fixes. This file feeds the GitHub release body and the in-app update dialog.
 >
@@ -6,6 +6,14 @@
 > nothing more. The only extra detail ever allowed is a contribution credit for community work.
 > Issue numbers that are part of a title are fine; explanatory parentheticals are not. The detail —
 > what, why, files and verification — belongs in the commit message, never here.
+
+## v1.5 — 2026-12-18
+
+### ✨ New features
+- **项目更名为 MaorTV**：应用名、界面文案、安装包与 GitHub 仓库统一改为 MaorTV
+- **全新 MaorTV v10 品牌图标**：渐变 M + Maor + TV，并收紧 TV 字样与 M 的间距
+- **电视桌面 Banner 更新**：采用新版 MaorTV 品牌图
+- **应用内与启动页换用 M 图形**：简易图标不再显示中间的 Maor 字样
 
 ## v1.4.3 — 2026-12-16
 
@@ -29,7 +37,7 @@
 - **多季电视剧合并一张海报卡**：同剧多季及分散在多个文件夹的剧集合并展示，点进后按季展示
 - **二级海报墙**：系列电影与多季剧的系列海报、季海报、季名和集数集中显示
 - **影视库只导入可播放的视频格式**：蓝光原盘（BDMV/VIDEO_TS）文件夹与不支持的视频格式不再加入媒体库
-- **启动画面图标焕新**：启动时显示与桌面图标一致的 MyTV 标志
+- **启动画面图标焕新**：启动时显示与桌面图标一致的 MaorTV 标志
 
 ## v1.3.5 — 2026-12-16
 
@@ -130,9 +138,9 @@
 ## v0.6 — 2026-12-11
 
 ### ✨ New features
-- **应用内品牌整体换成 MyTV**：导航栏、关于页、图标选择器改用 M 字标 + 播放徽章
+- **应用内品牌整体换成 MaorTV**：导航栏、关于页、图标选择器改用 M 字标 + 播放徽章
 - **字标改为「My」+「TV」**：启动页字标同步更换
-- **界面文案改为 MyTV**：25 种语言，翻译项目相关文案保留原名
+- **界面文案改为 MaorTV**：25 种语言，翻译项目相关文案保留原名
 
 ## v0.5 — 2026-12-11
 
@@ -147,7 +155,7 @@
 ## v0.3 — 2026-12-11
 
 ### ✨ New features
-- **全新 MyTV 应用图标**：M 字标 + 播放徽章，九套主题各一套，桌面 banner 改为 MyTV 字标
+- **全新 MaorTV 应用图标**：M 字标 + 播放徽章，九套主题各一套，桌面 banner 改为 MaorTV 字标
 - **界面字号整体放大**：各档文字上调 2~3 号，频道名与节目名提升最明显
 - **字体缩放上限提高到 200%**（原 140%）
 
@@ -159,7 +167,7 @@
 - **正式签名发布**：Release 包由固定私钥签名，可直接覆盖升级，不再需要卸载重装
 
 ### 🔧 Fixes
-- **APK 文件名与版本号一致**：发布包按 `MyTV-<版本>.apk` 命名
+- **APK 文件名与版本号一致**：发布包按 `MaorTV-<版本>.apk` 命名
 
 ## v5.2.3 — unreleased
 

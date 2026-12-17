@@ -32,7 +32,7 @@ concurrency:
 
 env:
   # Pinned core commit this fork builds against. Bump deliberately, never to "main".
-  CORE_SHA: cc018550ea7416c2fe81ad0a529617b4be736c85
+  CORE_SHA: 5352b25a53c4b12b70f357128cc0878e4b792dcd
 
 jobs:
   # A "Pin core x.y.z" pull request opened by core's bump-consumers workflow changes exactly two
@@ -294,30 +294,30 @@ jobs:
             echo "ARM_SRC=$SRC" >> "$GITHUB_ENV"
           fi
 
-      - name: Name the APK (MyTV-<version>)
+      - name: Name the APK (MaorTV-<version>)
         run: |
           mkdir -p dist
-          # The file name IS the version: MyTV-0.2.apk ships the CHANGELOG section "## v0.2", and the
+          # The file name IS the version: MaorTV-0.2.apk ships the CHANGELOG section "## v0.2", and the
           # in-app updater compares this tag against the installed versionName. One number, one name.
           if [ "$IS_TAG" = "true" ]; then
-            OUT="MyTV-${{ steps.ver.outputs.name }}.apk"
+            OUT="MaorTV-${{ steps.ver.outputs.name }}.apk"
           else
-            OUT="MyTV-dev-${GITHUB_SHA::7}.apk"
+            OUT="MaorTV-dev-${GITHUB_SHA::7}.apk"
           fi
           cp "$ARM_SRC" "dist/$OUT"
           echo "APK_OUT=$OUT" >> "$GITHUB_ENV"
           echo "Packaged dist/$OUT (arm: arm64-v8a + armeabi-v7a)"
           # Tag builds also ship a stable-named copy so a fixed URL always serves the latest signed
-          # release: https://github.com/<repo>/releases/latest/download/MyTV.apk
+          # release: https://github.com/<repo>/releases/latest/download/MaorTV.apk
           # (used by the Fire TV Downloader code and any "always-latest" sideload link).
           if [ "$IS_TAG" = "true" ]; then
-            cp "$ARM_SRC" "dist/MyTV.apk"
+            cp "$ARM_SRC" "dist/MaorTV.apk"
             # Separate x86_64 build for emulators / rare Intel boxes. Pinned to the version only —
             # no always-latest copy, since real devices (the Downloader audience) don't need it.
             # "x86_64" must stay in the name: the in-app updater picks the asset by that substring.
             if [ -n "$X86_SRC" ]; then
-              cp "$X86_SRC" "dist/MyTV-x86_64-${{ steps.ver.outputs.name }}.apk"
-              echo "Packaged dist/MyTV-x86_64-${{ steps.ver.outputs.name }}.apk"
+              cp "$X86_SRC" "dist/MaorTV-x86_64-${{ steps.ver.outputs.name }}.apk"
+              echo "Packaged dist/MaorTV-x86_64-${{ steps.ver.outputs.name }}.apk"
             fi
           fi
 
@@ -367,11 +367,11 @@ jobs:
         if: env.IS_TAG == 'true'
         uses: softprops/action-gh-release@v3
         with:
-          name: MyTV ${{ github.ref_name }}
+          name: MaorTV ${{ github.ref_name }}
           files: |
             dist/${{ env.APK_OUT }}
-            dist/MyTV.apk
-            dist/MyTV-x86_64-${{ steps.ver.outputs.name }}.apk
+            dist/MaorTV.apk
+            dist/MaorTV-x86_64-${{ steps.ver.outputs.name }}.apk
           body_path: dist/RELEASE_NOTES.md
           # Must stay false: it appends GitHub's auto commit/PR list under the body, which buries the
           # short in-app notes the updater dialog shows.

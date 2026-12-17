@@ -117,7 +117,7 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         // This fork's own releases, which the in-app updater asks about. Must be this repository —
         // pointing at the upstream one would offer an APK signed with a different key, which Android
         // refuses to install over this app (INSTALL_FAILED_UPDATE_INCOMPATIBLE).
-        tv.own.owntv.core.CoreBuildInfo.releaseRepo = "magic-monkey/MyTV"
+        tv.own.owntv.core.CoreBuildInfo.releaseRepo = "magic-monkey/MaorTV"
         // Fixed for this process before any player exists: the setting applies only after a restart.
         tv.own.owntv.core.player.FfmpegAudioSetting.load(this)
         // First thing after the context exists: a crash from here on leaves a trace on disk that the

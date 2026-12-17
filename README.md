@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: light)" srcset="extras/brand/app-logos/mytv_logo_eggshell_light.png">
-    <img src="extras/brand/app-logos/mytv_logo_eggshell.png" alt="MyTV" width="360">
+    <source media="(prefers-color-scheme: light)" srcset="extras/brand/app-logos/maortv_logo_eggshell_light.png">
+    <img src="extras/brand/app-logos/maortv_logo_eggshell.png" alt="MaorTV" width="360">
   </picture>
 </p>
 
@@ -16,8 +16,8 @@
   <img alt="Compose for TV" src="https://img.shields.io/badge/Jetpack%20Compose-for%20TV-4285F4?logo=jetpackcompose&logoColor=white">
   <img alt="播放引擎" src="https://img.shields.io/badge/引擎-libmpv%20%2B%20ExoPlayer-FB8C00">
   <img alt="许可" src="https://img.shields.io/badge/许可-GPLv3-blue">
-  <a href="https://github.com/magic-monkey/MyTV/releases/latest">
-    <img alt="最新版本" src="https://img.shields.io/github/v/release/magic-monkey/MyTV?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=brightgreen">
+  <a href="https://github.com/magic-monkey/MaorTV/releases/latest">
+    <img alt="最新版本" src="https://img.shields.io/github/v/release/magic-monkey/MaorTV?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=brightgreen">
   </a>
 </p>
 
@@ -25,7 +25,7 @@
 
 > ## ⚠️ 郑重声明：本项目是基于 OwnTV 修改的衍生版本
 >
-> **MyTV 不是原创项目。** 它是在上游开源项目 **[OwnTV](https://github.com/ahXN00/OwnTV)**（作者
+> **MaorTV 不是原创项目。** 它是在上游开源项目 **[OwnTV](https://github.com/ahXN00/OwnTV)**（作者
 > [@ahXN00](https://github.com/ahXN00)，及其配套的
 > **[OwnTV_Core](https://github.com/ahXN00/OwnTV_Core)** 核心库）的基础上修改、裁剪并重新打包而成的
 > **非官方衍生版本（fork）**，与上游作者及上游社区没有任何隶属或背书关系。
@@ -40,11 +40,11 @@
 
 ## 这是什么
 
-MyTV 是一个原生 **Android TV** IPTV **播放器**，用 Kotlin 与 Jetpack Compose for TV 编写。它只做播放器
+MaorTV 是一个原生 **Android TV** IPTV **播放器**，用 Kotlin 与 Jetpack Compose for TV 编写。它只做播放器
 一件事：你自己提供 **M3U** 播放列表（URL 或本地文件）、**Xtream** 账号或 **Stalker/Ministra** 门户
 （Portal URL + MAC）。
 
-> ⚠️ MyTV **不附带**任何频道、播放列表、订阅或直播流。你添加什么源、看到什么内容，责任都在你自己。
+> ⚠️ MaorTV **不附带**任何频道、播放列表、订阅或直播流。你添加什么源、看到什么内容，责任都在你自己。
 
 > <font color="#c99700">**关于更新与需求的说明**：本项目出发点是满足个人需求而创建，无定期更新计划，也无法满足其他需求；个人时间精力有限，如有个性定制化的 issues，不保证会实现。</font>
 
@@ -72,7 +72,7 @@ MyTV 是一个原生 **Android TV** IPTV **播放器**，用 Kotlin 与 Jetpack 
 - **播放时显示实时连接速度**：播放器顶栏信息条末尾显示当前下行速率，Mbps / kbps 自动切换，
   速率为零时自动隐藏。
 
-  <img src="extras/screenshots/mytv-speed-chip.png" alt="播放顶栏显示连接速度" width="620">
+  <img src="extras/screenshots/maortv-speed-chip.png" alt="播放顶栏显示连接速度" width="620">
 - **播放中的侧边频道列表同样显示延迟**：全屏播放时按 `DPAD_LEFT` 打开的浮层与主列表保持一致。
 
 ### 🔠 看得清的字号
@@ -81,12 +81,14 @@ MyTV 是一个原生 **Android TV** IPTV **播放器**，用 Kotlin 与 Jetpack 
 - **字体缩放上限提高到 200%**（上游为 140%），按 5% 一档调节。
 - **频道编号列宽随字号缩放**：高字号下编号不再被截成「7…」。
 
-### 🎨 MyTV 品牌
+### 🎨 MaorTV 品牌
 
-- **全新应用图标**：M 字标 + 播放徽章，九套主题各一套；电视桌面 banner 改为 MyTV 字标。
-- **应用内品牌同步更换**：导航栏、关于页、图标选择器与启动页统一使用 M 字标与「My」+「TV」字标。
-- **界面文案改为 MyTV**：25 种语言包中的用户可见名称全部替换（指向**上游**翻译项目的三条文案
-  保留原名，否则会链接到一个不存在的页面）。
+- **全新应用图标**：采用 MaorTV v10 品牌标 —— 渐变 M 图形 +「Maor」+「TV」，TV 字样更贴近 M；
+  电视桌面 Banner 与 4K 主屏图同步更新。
+- **应用内品牌同步更换**：导航栏、关于页、图标选择器与启动页统一使用新的 M 图形（小尺寸场景不再显示
+  中间的 Maor 字样，保证清晰）；关于页字标改为「Maor」+「TV」。
+- **项目更名为 MaorTV**：应用名、界面文案（25 种语言包）、发布包名 `MaorTV-*.apk` 与 GitHub 仓库
+  全部同步更名。
 
 ### 🔄 自带更新与签名
 
@@ -117,18 +119,18 @@ MyTV 是一个原生 **Android TV** IPTV **播放器**，用 Kotlin 与 Jetpack 
 
 <table>
   <tr>
-    <td align="center"><img src="extras/screenshots/mytv-live-list.png" alt="直播频道列表"><br><sub>直播列表 — 节目名与延迟</sub></td>
-    <td align="center"><img src="extras/screenshots/mytv-guide.png" alt="电视节目指南"><br><sub>电视节目指南（EPG）</sub></td>
+    <td align="center"><img src="extras/screenshots/maortv-live-list.png" alt="直播频道列表"><br><sub>直播列表 — 节目名与延迟</sub></td>
+    <td align="center"><img src="extras/screenshots/maortv-guide.png" alt="电视节目指南"><br><sub>电视节目指南（EPG）</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="extras/screenshots/mytv-player-overlay.png" alt="播放中的频道列表"><br><sub>播放中 — 侧边频道列表同样显示延迟</sub></td>
-    <td align="center"><img src="extras/screenshots/mytv-about.png" alt="关于页"><br><sub>关于页 — MyTV 品牌</sub></td>
+    <td align="center"><img src="extras/screenshots/maortv-player-overlay.png" alt="播放中的频道列表"><br><sub>播放中 — 侧边频道列表同样显示延迟</sub></td>
+    <td align="center"><img src="extras/screenshots/maortv-about.png" alt="关于页"><br><sub>关于页 — MaorTV 品牌</sub></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="extras/screenshots/mytv-icon-themes.png" alt="九套主题图标"><br><sub>九套主题图标与电视桌面 banner</sub></td>
+    <td align="center" colspan="2"><img src="extras/screenshots/maortv-icon-themes.png" alt="MaorTV 图标与 Banner"><br><sub>MaorTV 应用图标与电视桌面 Banner</sub></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="extras/screenshots/mytv-tv-desktop.png" alt="电视桌面上的 MyTV"><br><sub>电视桌面上的 MyTV</sub></td>
+    <td align="center" colspan="2"><img src="extras/screenshots/maortv-tv-desktop.png" alt="电视桌面上的 MaorTV"><br><sub>电视桌面上的 MaorTV</sub></td>
   </tr>
 </table>
 
@@ -136,19 +138,19 @@ MyTV 是一个原生 **Android TV** IPTV **播放器**，用 Kotlin 与 Jetpack 
 
 ## 📥 安装
 
-从 [**最新 Release**](https://github.com/magic-monkey/MyTV/releases/latest) 下载签名 APK：
+从 [**最新 Release**](https://github.com/magic-monkey/MaorTV/releases/latest) 下载签名 APK：
 
 ```
-https://github.com/magic-monkey/MyTV/releases/latest/download/MyTV.apk
+https://github.com/magic-monkey/MaorTV/releases/latest/download/MaorTV.apk
 ```
 
 每个 Release 提供三个文件：
 
 | 文件 | 用途 |
 |------|------|
-| `MyTV.apk` | arm 架构，**所有真实电视盒子**用这个（上面的直链也是它） |
-| `MyTV-<版本>.apk` | 与 `MyTV.apk` 内容相同，带版本号便于归档 |
-| `MyTV-x86_64-<版本>.apk` | 模拟器与少数 Intel 盒子 |
+| `MaorTV.apk` | arm 架构，**所有真实电视盒子**用这个（上面的直链也是它） |
+| `MaorTV-<版本>.apk` | 与 `MaorTV.apk` 内容相同，带版本号便于归档 |
+| `MaorTV-x86_64-<版本>.apk` | 模拟器与少数 Intel 盒子 |
 
 安装方式：U 盘拷贝、`adb install`、或「Send files to TV」之类的局域网传文件工具。
 最低 **Android 8.0 / API 26**。
@@ -241,7 +243,7 @@ git -C OwnTV_Core checkout <CORE_SHA>
 
 ## ⚖️ 法律声明
 
-MyTV 只是一个媒体**播放器**。它不附带任何频道、播放列表、订阅或内容，也不认可、不协助访问未经授权的
+MaorTV 只是一个媒体**播放器**。它不附带任何频道、播放列表、订阅或内容，也不认可、不协助访问未经授权的
 直播流。用户对自己添加的源以及遵守相关法律与权利负有全部责任。
 
 ## 📄 许可
@@ -253,4 +255,4 @@ MyTV 只是一个媒体**播放器**。它不附带任何频道、播放列表�
 
 ---
 
-<sub>MyTV 是基于 <a href="https://github.com/ahXN00/OwnTV">OwnTV</a> 修改的非官方衍生版本，遵循 GPLv3。</sub>
+<sub>MaorTV 是基于 <a href="https://github.com/ahXN00/OwnTV">OwnTV</a> 修改的非官方衍生版本，遵循 GPLv3。</sub>
