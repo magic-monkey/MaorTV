@@ -12,11 +12,12 @@
     </style>
 
     <!--
-      Launch theme (audit ST3). The activity starts in this theme so the cold start shows the MaorTV
-      M mark on the same window background as Theme.OwnTV — no colour flash at handoff — and
-      MainActivity switches to Theme.OwnTV via postSplashScreenTheme once a real destination is ready.
-      One child per icon colour is kept for the launcher activity aliases; every colour now shows the
-      same MaorTV brand mark.
+      Launch theme (audit ST3). The activity starts in this theme so the cold start shows the
+      full MaorTV logo (M mark centred, wordmark to its right, transparent background) on the
+      same window background as Theme.OwnTV — no colour flash at handoff — and MainActivity
+      switches to Theme.OwnTV via postSplashScreenTheme once a real destination is ready.
+      One child per icon colour is kept for the launcher activity aliases; every colour now shows
+      the same MaorTV brand logo.
     -->
     <style name="Theme.OwnTV.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/owntv_window_bg</item>

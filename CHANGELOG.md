@@ -7,6 +7,11 @@
 > Issue numbers that are part of a title are fine; explanatory parentheticals are not. The detail —
 > what, why, files and verification — belongs in the commit message, never here.
 
+## v1.5.1 — 2026-12-19
+
+### 🔧 Fixes
+- **启动加载图标改为透明完整 LOGO**：去掉圆形底框，完整显示 M 字标与 MaorTV 字样，M 字标居中
+
 ## v1.5 — 2026-12-18
 
 ### ✨ New features
