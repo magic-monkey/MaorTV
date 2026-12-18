@@ -37,7 +37,7 @@ fun rememberAppliedIcon(): AppIcon {
 }
 
 /**
- * The MaorTV M mark drawn from the new v10 gradient artwork (`maortv_mark`): the main M glyph
+ * The MaorTV M mark drawn from the v12 gradient artwork (`maortv_mark`): the main M glyph
  * alone on its dark tile, without the inner "Maor" lettering, so it stays legible at sidebar and
  * picker sizes. [followAccent] is kept for callers from the old themed badge mark and is unused.
  */
