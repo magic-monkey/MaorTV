@@ -11,7 +11,7 @@
 
 ### ✨ New features
 - **项目更名为 MaorTV**：应用名、界面文案、安装包与 GitHub 仓库统一改为 MaorTV
-- **全新 MaorTV v12 品牌图标**：渐变 M + Maor + TV，M 交接边与三角斜边视觉等宽，方形图标改为 M 标居中
+- **全新 MaorTV v12 品牌图标**：渐变 M + Maor + TV，M 交接边与三角斜边视觉等宽，方形图标与 Banner 改为 M 标居中
 - **电视桌面 Banner 更新**：采用新版 MaorTV 品牌图
 - **应用内与启动页换用 M 图形**：简易图标不再显示中间的 Maor 字样，字标改用 SF Rounded Bold
 - **项目截图全部更新**：README 与 extras/screenshots 换为 MaorTV 新版界面与图标
