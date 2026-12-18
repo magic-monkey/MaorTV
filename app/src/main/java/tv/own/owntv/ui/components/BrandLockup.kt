@@ -65,10 +65,11 @@ fun Wordmark(width: Dp, modifier: Modifier = Modifier, tv: Color = stageAccent.a
 }
 
 /**
- * Height / width of the wordmark: "Maor" and "TV" are drawn on one 960.236 × 180.028 viewport
- * (Poppins Bold, cap height 178). Constant so the lockup cannot drift from the artwork.
+ * Height / width of the wordmark: "Maor" and "TV" are drawn on one 866.195 × 178.42 viewport
+ * (SF Rounded Bold, cap height 178, as in the v12 brand lockup). Constant so the lockup cannot
+ * drift from the artwork.
  */
-private const val WordmarkAspect = 180.028f / 960.236f
+private const val WordmarkAspect = 178.42f / 866.195f
 
 val WordmarkCream = Color(0xFFFFF6EE)
 
@@ -107,5 +108,5 @@ fun BrandLockup(
     }
 }
 
-/** Wordmark width per unit of mark width: 2.43 keeps the cap at ~0.45 × the mark for "MaorTV". */
-private const val WordmarkRatio = 2.43f
+/** Wordmark width per unit of mark width: 2.19 keeps the cap at ~0.45 × the mark for "MaorTV". */
+private const val WordmarkRatio = 2.19f
