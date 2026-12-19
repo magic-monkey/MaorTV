@@ -7,6 +7,11 @@
 > Issue numbers that are part of a title are fine; explanatory parentheticals are not. The detail —
 > what, why, files and verification — belongs in the commit message, never here.
 
+## v1.5.2 — 2026-12-19
+
+### 🔧 Fixes
+- **手动修改的海报元数据不再丢失**：匹配的影片与修改的显示名称会保存，重启或刷新后不再变回错误刮削的原始数据
+
 ## v1.5.1 — 2026-12-19
 
 ### 🔧 Fixes
