@@ -119,6 +119,14 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         // refuses to install over this app (INSTALL_FAILED_UPDATE_INCOMPATIBLE).
         tv.own.owntv.core.CoreBuildInfo.releaseRepo = "magic-monkey/MaorTV"
         tv.own.owntv.core.CoreBuildInfo.releaseAssetPrefix = "MaorTV"
+        // Public GitHub mirrors used only when github.com itself cannot be reached; they forward
+        // the same release Atom feed and APK download paths, so the quota-free check still works
+        // on networks where github.com is blocked or times out.
+        tv.own.owntv.core.CoreBuildInfo.releaseMirrors = listOf(
+            "https://gh-proxy.com",
+            "https://gh-proxy.org",
+            "https://ghproxy.net",
+        )
         // Fixed for this process before any player exists: the setting applies only after a restart.
         tv.own.owntv.core.player.FfmpegAudioSetting.load(this)
         // First thing after the context exists: a crash from here on leaves a trace on disk that the

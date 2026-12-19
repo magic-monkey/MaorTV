@@ -7,6 +7,11 @@
 > Issue numbers that are part of a title are fine; explanatory parentheticals are not. The detail —
 > what, why, files and verification — belongs in the commit message, never here.
 
+## v1.5.4 — 2026-12-20
+
+### 🔧 Fixes
+- **检查更新支持镜像回退**：直连 github.com 失败时自动改用 GitHub 镜像获取发布信息与安装包，安装前校验文件无误
+
 ## v1.5.3 — 2026-12-20
 
 ### 🔧 Fixes
