@@ -7,6 +7,11 @@
 > Issue numbers that are part of a title are fine; explanatory parentheticals are not. The detail —
 > what, why, files and verification — belongs in the commit message, never here.
 
+## v1.5.3 — 2026-12-20
+
+### 🔧 Fixes
+- **检查更新改用无配额通道**：改走 GitHub 发布 Atom 源与资产页获取版本和安装包，不再调用有每小时次数限制的 API，避免共享或代理出口 IP 触发 403 限流
+
 ## v1.5.2 — 2026-12-19
 
 ### 🔧 Fixes
