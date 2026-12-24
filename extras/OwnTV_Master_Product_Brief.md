@@ -151,8 +151,9 @@ hiding them first and then exiting.
 ### 2.6 Channel zapping
 
 **CH+/CH−** always switch channels for the whole Live TV or catch-up session, including while the
-controls are up or playback is starting, wrapping at both ends. **Up/Down** (controls hidden) and the
-media ⏮/⏭ keys do the same. **Left** opens the channel list for the context the channel was opened
+controls are up or playback is starting, wrapping at both ends. **Up/Down** (controls hidden) follow
+the channel list instead — Up goes to the previous channel (the row above), Down to the next — and
+the media ⏮/⏭ keys switch to the previous/next one. **Left** opens the channel list for the context the channel was opened
 from; **Left again** opens a two-pane browser without leaving full screen — Live TV's own category
 sheet (Favorites, Recently watched, Catch-up, All channels and every group) beside the chosen
 category's channels. OK on a category changes the right-hand list; Right / Left move between the

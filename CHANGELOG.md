@@ -7,6 +7,11 @@
 > Issue numbers that are part of a title are fine; explanatory parentheticals are not. The detail —
 > what, why, files and verification — belongs in the commit message, never here.
 
+## v1.5.5 — 2026-12-24
+
+### 🔧 Fixes
+- **直播播放器方向键上/下换台改为跟随频道列表**：上键切换到上一个频道，下键切换到下一个频道
+
 ## v1.5.4 — 2026-12-20
 
 ### 🔧 Fixes

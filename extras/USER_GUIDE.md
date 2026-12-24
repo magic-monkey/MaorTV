@@ -128,7 +128,7 @@ and shows its page beside the list; **Right** enters that page; **Back** returns
 | **CH+ / CH−** | full-screen live | Next / previous channel. Wraps around. Always works |
 | **CH+ / CH−** | the channel, history or all-categories list over the player, Multiview's channel picker | Page by 10 items, like any browse list. **Long-press** jumps to first/last |
 | **Last channel** key | full-screen live | Back to the channel you watched before (press again to flip back). Also the clock button on the player bar |
-| **Up / Down** | full-screen live, controls hidden | Same as CH+/CH− |
+| **Up / Down** | full-screen live, controls hidden | Previous / next channel, following the channel list (Up is the row above). Wraps around |
 | **0–9** | full-screen live | Type a channel number to tune. OK submits, Back cancels. A playlist that carries no channel numbers (no `tvg-chno`) is numbered 1, 2, 3… in its file order |
 | **CH+ / CH−** | any browse list, a channel's programme page, the catch-up list | Page by 10 items. **Long-press** jumps to first/last. In a category list it only moves the highlight — **OK** opens the category |
 | **Back** | category list with a search typed | Clears the search and jumps to the search box. The search stays while you watch a channel |
@@ -146,7 +146,7 @@ and media keys to 28 actions — **Previous channel**, **Add or remove favorite*
 |---|---|---|
 | **Hold OK in the player** | Off, Channel list, Guide, Programme info (live channels only) | Off |
 | **OK when the controls are hidden** | Show controls, Channel list, Guide (live channels only; films keep Show controls) | Show controls |
-| **Swap channel up/down** | CH+ and Up go to the previous channel, CH− and Down to the next | Off |
+| **Swap channel up/down** | CH+ and Down go to the previous channel, CH− and Up to the next | Off |
 | **Number keys tune channels** | Off stops 0–9 from typing a channel number in the player | On |
 | **D-pad Up/Down** | What Up and Down do in the full-screen live player with the controls hidden: **Change channel**; **Controls and recently watched** (Down shows the controls, Up opens Recently watched); **Off** (both do nothing). CH+/CH− always change channel | Change channel |
 

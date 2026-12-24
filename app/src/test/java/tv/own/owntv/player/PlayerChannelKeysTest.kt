@@ -8,16 +8,25 @@ import tv.own.owntv.core.settings.PlayerRemoteOptions
 
 class PlayerChannelKeysTest {
     @Test
-    fun byDefaultUpIsTheNextChannel() {
+    fun byDefaultChannelUpIsTheNextChannel() {
         assertEquals(1, zapDirection(up = true, PlayerRemoteOptions()))
         assertEquals(-1, zapDirection(up = false, PlayerRemoteOptions()))
     }
 
     @Test
-    fun swappingFlipsBothKeys() {
+    fun byDefaultDpadUpIsThePreviousChannelAndDownTheNext() {
+        // D-pad follows the channel list, unlike CH+ / CH−: Up goes to the row above, Down below.
+        assertEquals(-1, dpadZapDirection(up = true, PlayerRemoteOptions()))
+        assertEquals(1, dpadZapDirection(up = false, PlayerRemoteOptions()))
+    }
+
+    @Test
+    fun swappingFlipsBothKeyFamilies() {
         val swapped = PlayerRemoteOptions(swapChannelKeys = true)
         assertEquals(-1, zapDirection(up = true, swapped))
         assertEquals(1, zapDirection(up = false, swapped))
+        assertEquals(1, dpadZapDirection(up = true, swapped))
+        assertEquals(-1, dpadZapDirection(up = false, swapped))
     }
 
     @Test
